@@ -6,6 +6,32 @@ On each weather/time transition — or whenever you switch to a Material 3 wallp
 
 ---
 
+## Screenshots
+
+### Clean Desktop & Workspace Selector Wheel
+![Desktop with Top Islands Bar](assets/screenshots/desktop.webp)
+![Workspace Selector Wheel](assets/screenshots/workspace-wheel.webp)
+
+### Control Panel Menus
+
+| Appearance & Style | Inline Fuzzy Command Search (`SUPER + P`) |
+|---|---|
+| ![Control Panel Appearance](assets/screenshots/controlpanel-appearance.webp) | ![Control Panel Command Search](assets/screenshots/controlpanel-search.webp) |
+
+| App Drawer | System Usage & Top Processes |
+|---|---|
+| ![Control Panel App Drawer](assets/screenshots/controlpanel-appdrawer.webp) | ![Control Panel Usage](assets/screenshots/controlpanel-usage.webp) |
+
+| Audio Devices, EQ & Echo Show Speaker | Live Keybinds Cheatsheet (`SUPER + /`) |
+|---|---|
+| ![Control Panel Audio](assets/screenshots/controlpanel-audio.webp) | ![Control Panel Keybinds](assets/screenshots/controlpanel-keybinds.webp) |
+
+| Power Profile & Session Actions | |
+|---|---|
+| ![Control Panel Power](assets/screenshots/controlpanel-power.webp) | |
+
+---
+
 ## Architecture
 
 ```
