@@ -2,7 +2,7 @@
 
 A weather- and Material You (Matugen)–driven desktop environment built around **Hyprland (Lua config)**, **Quickshell (Qt 6 / QML)**, **SDDM**, and a suite of **Rust** background daemons (`vibe-system`).
 
-On each weather/time transition — or whenever you switch to a Material 3 wallpaper theme — `hypr-vibe` dynamically updates wallpapers across workspaces, Hyprland borders/glow, Quickshell glassmorphism surfaces, Kitty, btop, Fastfetch, GTK3/4, KDE color schemes, SDDM, and optional RGB hardware.
+On each weather/time transition — or whenever you switch to a Material 3 wallpaper theme — `hypr-vibe` dynamically updates wallpapers across workspaces, Hyprland borders/glow, Quickshell glassmorphism surfaces, Kitty, btop, Fastfetch, GTK3/4, KDE color schemes, Obsidian (via live CSS snippet), SDDM, and optional RGB hardware.
 
 ---
 
@@ -13,9 +13,10 @@ hypr-vibe/
 ├── hypr/                 # Modular Hyprland Lua config, hypridle, display/sync scripts
 ├── quickshell/           # Glassmorphism top/side bar, Control Panel, widgets, shaders, standalone lockscreen
 ├── pam/                  # Minimal PAM config for standalone Quickshell lockscreen
+├── polkit/               # Optional polkit rule allowing wheel power actions under inhibitors/multi-session
 ├── vibe-system/daemon/   # Rust workspace (19 crates: vibe-engine, vibe-manager, ricectl, relays, daemons)
 ├── sddm-theme-vibe/      # Vibe-synced SDDM greeter with kanji clock and ripple shader
-├── scripts/              # matugen-theme (Material 3 per-workspace palette controller)
+├── scripts/              # matugen-theme and sync-obsidian-theme palette controllers
 ├── systemd/              # Portable systemd --user service units
 └── install.sh            # Builds Rust binaries and installs configs + units
 ```
@@ -55,7 +56,7 @@ cd hypr-vibe
 ./install.sh
 ```
 
-`install.sh` builds the Rust workspace in release mode, installs binaries into `~/.config/hypr/scripts/` (and `get_workspace_icons` into `~/.config/quickshell/scripts/`), installs `matugen-theme` to `~/.local/bin/`, copies configs without overwriting existing machine-specific files, installs systemd user units, and creates the wallpaper category folders under `~/Pictures/Wallpapers/`.
+`install.sh` builds the Rust workspace in release mode, installs binaries into `~/.config/hypr/scripts/` (and `get_workspace_icons` into `~/.config/quickshell/scripts/`), installs `matugen-theme` and `sync-obsidian-theme` to `~/.local/bin/`, copies configs without overwriting existing machine-specific files, installs systemd user units, and creates the wallpaper category folders under `~/Pictures/Wallpapers/`.
 
 ### 1. Generate Display & Workspace Configs
 Once inside Hyprland, auto-detect your monitors and generate `monitors.lua`, `workspaces.lua`, and `display.json`:
@@ -102,7 +103,7 @@ Location is managed centrally through Quickshell and stored in `~/.config/hypr/w
 | `SUPER + B` | Launch browser (`qutebrowser`) |
 | `SUPER + Space` | Toggle App Launcher |
 | `SUPER + Y` | Toggle Control Panel |
-| `SUPER + P` | Toggle Fuzzy-Search Command Palette |
+| `SUPER + P` | Open Control Panel inline Fuzzy Search |
 | `SUPER + /` | Open Live Keybinds Cheatsheet |
 | `SUPER + Escape` | Toggle Power Menu |
 | `SUPER + Shift + L` | Lock screen |
@@ -139,6 +140,11 @@ systemctl --user enable --now steam-link-audio-switch.service
 systemctl --user enable --now workspace-wheel-gamepad.service
 ```
 
+- **Obsidian Live Theme Sync**: `sync-obsidian-theme` automatically discovers vaults from `~/.config/obsidian/obsidian.json` (or `OBSIDIAN_VAULTS=/path/a:/path/b`), writes `.obsidian/snippets/hypr-vibe-live.css` (compatible with both core Obsidian tokens and AnuPpuccin `--ctp-custom-*`), and enables the snippet on every Matugen/Vibe palette change.
+- **Polkit Rule for Power Actions (Optional, Recommended without a GUI Polkit Agent)**: If you run without a GUI polkit agent and want Shutdown/Reboot/Suspend/Hibernate buttons to work reliably when inhibitors or secondary SSH sessions are active:
+  ```bash
+  sudo install -m 644 polkit/05-wheel-power.rules /etc/polkit-1/rules.d/05-wheel-power.rules
+  ```
 - **Secondary storage mount**: System storage widgets automatically monitor `/` plus the first mounted drive under `/mnt/`, `/media/`, or `/run/media/`. Set `VIBE_STORAGE_MOUNT=/path/to/mount` in your environment to pin a specific mount point.
 - **HDR / Multi-GPU**: See commented opt-in toggles in `hypr/conf.d/render.lua` (HDR) and `hypr/conf.d/misc.lua` (`no_hardware_cursors`).
 
