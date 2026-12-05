@@ -63,8 +63,11 @@ On each weather/time transition — or whenever you switch to a Material 3 wallp
 
 ## Architecture
 
+> For a deep dive into the design philosophy, theories tested, retired approaches, and engineering lessons behind this stack, see **[DESIGN.md](DESIGN.md)**.
+
 ```
 hypr-vibe/
+├── DESIGN.md             # Design philosophy, architectural evolution, and engineering lessons
 ├── hypr/                 # Modular Hyprland Lua config, hypridle, display/sync scripts
 ├── quickshell/           # Glassmorphism top/side bar, Control Panel, widgets, shaders, standalone lockscreen
 ├── pam/                  # Minimal PAM config for standalone Quickshell lockscreen
