@@ -1,0 +1,9 @@
+# Weather coordinates and fallback vibe read by vibe-engine and Quickshell.
+# Managed automatically by Quickshell's Control Panel -> Time & Location
+# (supports city search and automatic IP geolocation).
+DEFAULT_VIBE="clear-night"
+
+# Uncomment or set via Quickshell Control Panel -> Time & Location:
+# LAT="35.6762"
+# LON="139.6503"
+# LOCATION_NAME="Tokyo, JP"

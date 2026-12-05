@@ -1,0 +1,9 @@
+[General]
+background=assets/vibe-bg.jpg
+backgroundColor=#080810
+textColor=#e8eeff
+accentColor=#89dceb
+autoColor=false
+use24HourClock=true
+fontFamily=Noto Serif CJK JP
+iconFontFamily=Symbols Nerd Font

@@ -1,0 +1,12 @@
+[package]
+name = "vibe-rgb-daemon"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+vibe-common = { path = "../vibe-common" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+thiserror = { workspace = true }
+shellexpand = "3.0"

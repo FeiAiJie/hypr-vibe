@@ -1,0 +1,9 @@
+[package]
+name = "vibe-workspace"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde_json = { workspace = true }
+shellexpand = "3.0"
+clap = { version = "4.4", features = ["derive"] }

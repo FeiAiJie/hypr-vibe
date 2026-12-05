@@ -1,0 +1,7 @@
+#%PAM-1.0
+# Dedicated lock-screen auth service for quickshell/lockscreen.qml.
+# Deliberately minimal (pam_unix.so only) rather than including system-auth so
+# pam_faillock does not lock out sudo/SSH/TTY during the lockscreen's own
+# cooldown lockout. Install to /etc/pam.d/quickshell-lockscreen.
+auth       required     pam_unix.so
+account    required     pam_unix.so

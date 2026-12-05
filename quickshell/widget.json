@@ -1,0 +1,71 @@
+{
+    "gap": 4,
+    "ringSpacing": 300,
+    "order": [
+        "system-usage",
+        "system-temps",
+        "system-storage",
+        "now-playing",
+        "time",
+        "calendar",
+        "weather",
+        "archnote",
+        "app-usage",
+        "calculator",
+        "coffee-timer",
+        "network-status",
+        "flashcard"
+    ],
+    "positions": {
+        "now-playing": {
+            "cxFrac": 0.5,
+            "cyFrac": 0.34
+        },
+        "time": {
+            "cxFrac": 0.5,
+            "cyFrac": 0.13
+        },
+        "calendar": {
+            "cxFrac": 0.91,
+            "cyFrac": 0.84
+        },
+        "system-temps": {
+            "cxFrac": 0.91,
+            "cyFrac": 0.54
+        },
+        "system-usage": {
+            "cxFrac": 0.91,
+            "cyFrac": 0.22
+        },
+        "system-storage": {
+            "cxFrac": 0.9677083333333333,
+            "cyFrac": 0.16203703703703703
+        },
+        "archnote": {
+            "cxFrac": 0.9515988372093023,
+            "cyFrac": 0.15902777777777777
+        },
+        "weather": {
+            "cxFrac": 0.09,
+            "cyFrac": 0.18
+        },
+        "calculator": {
+            "cxFrac": 0.5061046511627907,
+            "cyFrac": 0.35625
+        },
+        "network-status": {
+            "cxFrac": 0.16979166666666667,
+            "cyFrac": 0.10694444444444444
+        },
+        "app-usage": {
+            "cxFrac": 0.057291666666666664,
+            "cyFrac": 0.13425925925925927
+        }
+    },
+    "workspaces": {},
+    "columns": {
+        "system-temps": 1,
+        "system-usage": 1,
+        "system-storage": 1
+    }
+}

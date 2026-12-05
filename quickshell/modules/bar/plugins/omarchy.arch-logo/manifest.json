@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "omarchy.arch-logo",
+  "name": "Arch Logo",
+  "version": "1.0.0",
+  "author": "Omarchy",
+  "description": "Arch Linux button that toggles the Control Panel.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Arch Logo",
+    "category": "Branding",
+    "defaultSection": "left",
+    "allowMultiple": false
+  }
+}

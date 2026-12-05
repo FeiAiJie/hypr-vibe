@@ -1,2 +1,156 @@
 # hypr-vibe
-This is a Hyprland Rice that utilizes weather data or Matugen to assign wallpapers and color palettes. Centered around SDDM, Hyprland, and Quickshell configurations. The color pallete swap system does use some rust binaries that will need to be built.
+
+A weather- and Material You (Matugen)–driven desktop environment built around **Hyprland (Lua config)**, **Quickshell (Qt 6 / QML)**, **SDDM**, and a suite of **Rust** background daemons (`vibe-system`).
+
+On each weather/time transition — or whenever you switch to a Material 3 wallpaper theme — `hypr-vibe` dynamically updates wallpapers across workspaces, Hyprland borders/glow, Quickshell glassmorphism surfaces, Kitty, btop, Fastfetch, GTK3/4, KDE color schemes, SDDM, and optional RGB hardware.
+
+---
+
+## Architecture
+
+```
+hypr-vibe/
+├── hypr/                 # Modular Hyprland Lua config, hypridle, display/sync scripts
+├── quickshell/           # Glassmorphism top/side bar, Control Panel, widgets, shaders, standalone lockscreen
+├── pam/                  # Minimal PAM config for standalone Quickshell lockscreen
+├── vibe-system/daemon/   # Rust workspace (19 crates: vibe-engine, vibe-manager, ricectl, relays, daemons)
+├── sddm-theme-vibe/      # Vibe-synced SDDM greeter with kanji clock and ripple shader
+├── scripts/              # matugen-theme (Material 3 per-workspace palette controller)
+├── systemd/              # Portable systemd --user service units
+└── install.sh            # Builds Rust binaries and installs configs + units
+```
+
+---
+
+## Prerequisites
+
+### Hyprland Lua Configuration Support
+`hypr/` uses Hyprland's Lua configuration entry point (`hyprland.lua` + `hl.*` API, `hyprctl eval`, and `decoration.glow`). Make sure your Hyprland build/plugin supports `hyprland.lua` before loading these configs directly.
+
+### Core Dependencies (Arch / CachyOS package names)
+- **Compositor & Shell**: `hyprland`, `hypridle`, `quickshell` (Qt 6.8+), `sddm`
+- **Build**: `rust` / `cargo`
+- **Core Utilities**: `jq`, `python`, `curl`, `pipewire`, `pipewire-pulse`, `wireplumber`, `playerctl`, `cliphist`, `wl-clipboard`, `libnotify`, `zenity`, `kitty`
+- **Material 3 Theming**: `matugen`, `ffmpeg` (for GIF/MP4 wallpaper frame extraction)
+
+### System Fonts (No Fonts Bundled)
+This repository does **not** bundle proprietary or third-party font files — it uses your system-installed fonts:
+- **UI / Monospace / Icons**: `ttf-jetbrains-mono-nerd` (or `ttf-meslo-nerd`), `ttf-nerd-fonts-symbols`, `ttf-material-symbols-variable` (or Material Symbols Outlined), `inter-font`, `noto-fonts-cjk`
+- **Optional weather-mood typography** (used by `vibe-manager` when installed, with clean fallbacks): `Rubik`, `Lexend`, `Manrope`, `Karla`, `Sora`, `Space Grotesk`, `Outfit`, `Archivo`, `Bebas Neue`
+
+### Optional Integrations
+- **Audio Visualizer / EQ**: `cava`, `easyeffects`
+- **RGB Hardware Sync**: `openrgb`, `ckb-next`, Govee LAN-enabled lamps, `OpenLinkHub` (Corsair peripheral battery)
+- **Gamepad Workspace Wheel**: `python-evdev`
+- **SDDM Wallpaper Conversion**: `python-pillow` (falls back to raw copy if absent)
+- **Lockscreen AI Taunts**: local `ollama` serving `qwen3:0.6b` on `localhost:11434` (falls back to built-in lines if absent)
+
+---
+
+## Installation
+
+```bash
+git clone https://github.com/FeiAiJie/hypr-vibe.git
+cd hypr-vibe
+./install.sh
+```
+
+`install.sh` builds the Rust workspace in release mode, installs binaries into `~/.config/hypr/scripts/` (and `get_workspace_icons` into `~/.config/quickshell/scripts/`), installs `matugen-theme` to `~/.local/bin/`, copies configs without overwriting existing machine-specific files, installs systemd user units, and creates the wallpaper category folders under `~/Pictures/Wallpapers/`.
+
+### 1. Generate Display & Workspace Configs
+Once inside Hyprland, auto-detect your monitors and generate `monitors.lua`, `workspaces.lua`, and `display.json`:
+
+```bash
+~/.config/hypr/scripts/setup-display-config.sh
+hyprctl reload
+```
+
+> **Note:** Only `.example` templates are tracked in git for `monitors.lua`, `workspaces.lua`, `display.json`, `weather-vibes.conf`, `rgb-devices.conf`, and `presets.json`.
+
+### 2. Import Your Own Media (Wallpapers & Avatar)
+No personal images or wallpapers are bundled in this repository:
+
+- **Wallpapers**: Drop images (`.png`, `.jpg`, `.webp`, `.gif`, or `.mp4` loops) into the folders created under `~/Pictures/Wallpapers/`:
+  ```
+  ~/Pictures/Wallpapers/
+  ├── clear/  cloudy/  overcast/  rain/  fog/  snow/  storm/
+  └── morning/  day/  dusk/  evening/  night/
+  ```
+  `vibe-wallpaper-pool` picks up to 10 workspace wallpapers matching the active `<weather>-<time>` vibe. You can also save custom per-workspace Matugen presets from the Control Panel (see [presets.json.example](quickshell/presets.json.example)).
+- **Profile Avatar**: Open **Control Panel (`SUPER + Y`) → Profile** to pick any image from disk, or copy your avatar to `~/.config/quickshell/avatar.png`. Without an image, Quickshell displays a clean fallback icon.
+- **Standalone Lockscreen (Quickshell)**: Runs as an isolated process (`quickshell -n -p ~/.config/quickshell/lockscreen.qml`) decoupled from the main `shell.qml` bar/widgets so shell crashes or post-wake restarts never drop the session lock. Install its PAM service once:
+  ```bash
+  sudo install -m 644 pam/quickshell-lockscreen /etc/pam.d/quickshell-lockscreen
+  ```
+  Drop any audio files (`.mp3`, `.ogg`, `.opus`, `.flac`, `.wav`, `.m4a`) into `~/.config/quickshell/sounds/`, then choose your **Ambient** and **Lockout / Breach** tracks in **Control Panel (`SUPER + Y`) → Audio → Lockscreen Audio** (adding files to that folder automatically expands the available selections).
+- **SDDM Login Theme (Optional)**: See [sddm-theme-vibe/README.md](sddm-theme-vibe/README.md) for installing with `sudo ./sddm-theme-vibe/install.sh` and supplying optional fallback `avatar.jpg` / `background.jpg`.
+
+### 3. Configure Weather & Location (Centralized)
+Location is managed centrally through Quickshell and stored in `~/.config/hypr/weather-vibes.conf` (read by `vibe-engine`, Quickshell weather widgets, and the precipitation overlay):
+
+- **Automatic**: On first launch without configured coordinates, Quickshell automatically detects your approximate city via IP geolocation and populates `~/.config/hypr/weather-vibes.conf`.
+- **Manual Search**: Open **Control Panel (`SUPER + Y`) → Time & Location** to search for any city (Open-Meteo geocoding) or enter custom `LAT` / `LON` coordinates.
+
+---
+
+## Keybinds
+
+| Bind | Action |
+|---|---|
+| `SUPER + Return` | Open Kitty terminal |
+| `SUPER + Grave` | Open floating Kitty terminal |
+| `SUPER + B` | Launch browser (`qutebrowser`) |
+| `SUPER + Space` | Toggle App Launcher |
+| `SUPER + Y` | Toggle Control Panel |
+| `SUPER + P` | Toggle Fuzzy-Search Command Palette |
+| `SUPER + /` | Open Live Keybinds Cheatsheet |
+| `SUPER + Escape` | Toggle Power Menu |
+| `SUPER + Shift + L` | Lock screen |
+| `SUPER + Shift + A` | Toggle desktop widget edit/drag mode |
+| `SUPER + Mouse Wheel` | Open / step Workspace Selector Wheel |
+| `SUPER + Q` / `SUPER + V` | Close window / toggle floating |
+| `SUPER + H/J/K/L` | Focus left / down / up / right |
+| `SUPER + Arrow Keys` | Smart swap / split vertical-horizontal |
+| `SUPER + 1..0` | Switch workspace 1–10 |
+| `SUPER + Shift + 1..0` | Move active window to workspace 1–10 |
+| `SUPER + Ctrl + 1..0` | Silently move active window to workspace 1–10 |
+| `Print` | Open Quickshell Screenshot Dialog |
+
+---
+
+## Optional Services & Configuration
+
+Enable any optional systemd user services you want after running `./install.sh`:
+
+```bash
+# OpenRGB / Govee LAN / ckb-next vibe sync (also set OPENRGB_ENABLED=1 in ~/.config/hypr/rgb-devices.conf)
+systemctl --user enable --now vibe-rgb.service
+
+# EasyEffects preset watcher for Quickshell audio menu
+systemctl --user enable --now preset-watcher-relay.service
+
+# EasyEffects PipeWire routing watchdog (set HESUVI_SINK=... in the unit if using HeSuVi 7.1)
+systemctl --user enable --now audio-routing-watchdog.service
+
+# Automatic Steam Link audio switching
+systemctl --user enable --now steam-link-audio-switch.service
+
+# Gamepad D-pad/stick Workspace Selector Wheel listener
+systemctl --user enable --now workspace-wheel-gamepad.service
+```
+
+- **Secondary storage mount**: System storage widgets automatically monitor `/` plus the first mounted drive under `/mnt/`, `/media/`, or `/run/media/`. Set `VIBE_STORAGE_MOUNT=/path/to/mount` in your environment to pin a specific mount point.
+- **HDR / Multi-GPU**: See commented opt-in toggles in `hypr/conf.d/render.lua` (HDR) and `hypr/conf.d/misc.lua` (`no_hardware_cursors`).
+
+---
+
+## Companion Projects
+
+- **Echo Show 5 Desktop Panel**: The dedicated Echo Show 5 kiosk/panel integration (Hermes/Moonlight headless display + Star Rain screensaver) requires substantial standalone device setup and will be published in a separate companion repository *(link coming soon)*.
+
+---
+
+## Credits & License
+
+- SDDM layout originally inspired by [Pixie SDDM](https://github.com/xCaptaiN09/pixie-sddm) by xCaptaiN09 (MIT).
+- Released under the [MIT License](LICENSE) — Copyright (c) 2026 FeiAiJie.

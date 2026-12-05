@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "widget-lock",
+  "name": "Widget Lock",
+  "version": "1.0.0",
+  "author": "local",
+  "description": "Toggles per-workspace widget drag-to-reposition mode.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Widget Lock",
+    "category": "System",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

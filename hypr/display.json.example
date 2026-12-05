@@ -1,0 +1,11 @@
+{
+  "main": "DP-1",
+  "secondary": null,
+  "main_geometry": {
+    "x": 0,
+    "y": 0,
+    "width": 2560,
+    "height": 1440
+  },
+  "secondary_geometry": null
+}

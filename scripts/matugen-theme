@@ -1,0 +1,546 @@
+#!/usr/bin/env python3
+"""Material 3 (Matugen) theme controller with per-workspace palettes and Vibe suppression.
+
+Works identically on hosts with Vibe (pauses vibe-engine & vibe-media while
+Matugen is active, resumes on disable) and hosts without Vibe (pure Matugen).
+Supports static images, animated GIFs, and MP4/WebM videos (via ffmpeg frame
+extraction), caches extracted palettes per wallpaper+scheme+mode for instant
+workspace switching, and pulls Material 3 colors from each workspace's wallpaper.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HOME = Path.home()
+MATUGEN_STATE = HOME / ".cache" / "matugen_theme.json"
+MATUGEN_CACHE = HOME / ".cache" / "matugen_palettes.json"
+VIBE_PAUSED_FLAG = HOME / ".cache" / "vibe_paused_by_matugen"
+VIBE_RGB_TOGGLES = HOME / ".cache" / "vibe_rgb_toggles.json"
+VIBE_STATE = HOME / ".cache" / "vibe_state.json"
+
+VIDEO_EXTS = {".mp4", ".webm", ".mkv", ".mov", ".m4v"}
+GIF_EXTS = {".gif"}
+
+VALID_SCHEMES = {
+    "scheme-tonal-spot",
+    "scheme-expressive",
+    "scheme-fidelity",
+    "scheme-vibrant",
+    "scheme-content",
+    "scheme-fruit-salad",
+    "scheme-rainbow",
+    "scheme-neutral",
+    "scheme-monochrome",
+}
+
+
+def atomic_write_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".tmp.{os.getpid()}")
+    tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def load_json_dict(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def pause_vibe() -> None:
+    """Pause Vibe daemons if present on this host so they don't overwrite Matugen."""
+    VIBE_PAUSED_FLAG.parent.mkdir(parents=True, exist_ok=True)
+    VIBE_PAUSED_FLAG.write_text("1\n", encoding="utf-8")
+    subprocess.run(["pkill", "-STOP", "-x", "vibe-engine"], stderr=subprocess.DEVNULL)
+    subprocess.run(
+        ["systemctl", "--user", "stop", "vibe-media.service"],
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def resume_vibe() -> None:
+    """Resume Vibe daemons if they were paused by Matugen."""
+    try:
+        VIBE_PAUSED_FLAG.unlink(missing_ok=True)
+    except Exception:
+        pass
+    subprocess.run(["pkill", "-CONT", "-x", "vibe-engine"], stderr=subprocess.DEVNULL)
+    want_media = True
+    t = load_json_dict(VIBE_RGB_TOGGLES)
+    if "albumArt" in t:
+        want_media = bool(t.get("albumArt", True))
+    if want_media:
+        subprocess.run(
+            ["systemctl", "--user", "start", "vibe-media.service"],
+            stderr=subprocess.DEVNULL,
+        )
+
+
+def active_workspace_id() -> str:
+    try:
+        res = subprocess.run(
+            ["hyprctl", "-j", "activeworkspace"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        if res.returncode == 0:
+            d = json.loads(res.stdout)
+            if isinstance(d, dict) and d.get("id") is not None:
+                return str(d["id"])
+    except Exception:
+        pass
+    return "1"
+
+
+def load_vibe_workspace_wallpapers() -> dict:
+    d = load_json_dict(VIBE_STATE)
+    wps = d.get("wallpapers")
+    out = {}
+    if isinstance(wps, dict):
+        for k, v in wps.items():
+            if v and Path(str(v)).is_file():
+                out[str(k)] = str(Path(str(v)).resolve())
+    return out
+
+
+def resolve_default_wallpaper() -> str:
+    prev = load_json_dict(MATUGEN_STATE)
+    wp = str(prev.get("wallpaper") or "").strip()
+    if wp and Path(wp).is_file():
+        return str(Path(wp).resolve())
+    vibe_wps = load_vibe_workspace_wallpapers()
+    cur_ws = active_workspace_id()
+    if cur_ws in vibe_wps:
+        return vibe_wps[cur_ws]
+    for _, p in sorted(vibe_wps.items()):
+        return p
+    wp_root = HOME / "Pictures" / "Wallpapers"
+    if wp_root.is_dir():
+        for p in sorted(wp_root.rglob("*")):
+            if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4"):
+                return str(p.resolve())
+    pics = HOME / "Pictures"
+    if pics.is_dir():
+        for p in sorted(pics.iterdir()):
+            if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4"):
+                return str(p.resolve())
+    return ""
+
+
+def extract_colors(media_path: Path, scheme: str, mode: str, cache: dict) -> dict:
+    resolved = str(media_path.resolve())
+    try:
+        mtime = int(media_path.stat().st_mtime)
+    except Exception:
+        mtime = 0
+    cache_key = f"{resolved}|{mtime}|{scheme}|{mode}"
+    if cache_key in cache and isinstance(cache[cache_key], dict):
+        return cache[cache_key]
+
+    if not shutil.which("matugen"):
+        raise RuntimeError("matugen is not installed")
+    suffix = media_path.suffix.lower()
+    tmp_frame = None
+    src_for_matugen = media_path
+    try:
+        if suffix in VIDEO_EXTS or suffix in GIF_EXTS:
+            if not shutil.which("ffmpeg"):
+                raise RuntimeError("ffmpeg is required to extract colors from GIF/MP4")
+            tf = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+            tf.close()
+            tmp_frame = Path(tf.name)
+            res = subprocess.run(
+                [
+                    "ffmpeg", "-y", "-v", "error",
+                    "-i", str(media_path),
+                    "-frames:v", "1",
+                    str(tmp_frame),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            if res.returncode != 0 or not tmp_frame.is_file() or tmp_frame.stat().st_size == 0:
+                raise RuntimeError(f"ffmpeg frame extract failed: {res.stderr.strip()}")
+            src_for_matugen = tmp_frame
+
+        cmd = [
+            "matugen", "image", str(src_for_matugen),
+            "--source-color-index", "0",
+            "--mode", mode,
+            "--type", scheme,
+            "--json", "hex",
+            "--dry-run",
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        if res.returncode != 0:
+            raise RuntimeError(res.stderr.strip() or "matugen failed")
+
+        raw = json.loads(res.stdout)
+        cols = raw.get("colors") or {}
+
+        def pick(key: str, fallback: str) -> str:
+            entry = cols.get(key)
+            if isinstance(entry, dict):
+                sub = entry.get(mode) or entry.get("default") or entry.get("dark")
+                if isinstance(sub, dict) and sub.get("color"):
+                    return str(sub["color"])
+                if isinstance(sub, str):
+                    return sub
+            return fallback
+
+        palette = {
+            "background": pick("background", "#0f1417"),
+            "surface": pick("surface_container", "#1b2023"),
+            "surface_high": pick("surface_container_high", "#252b2e"),
+            "foreground": pick("on_surface", "#dee3e6"),
+            "accent": pick("primary", "#8ad0ee"),
+            "secondary": pick("secondary", "#b4cad5"),
+            "time_accent": pick("tertiary", "#c5c3ea"),
+            "outline": pick("outline", "#8a9296"),
+            "error": pick("error", "#ffb4ab"),
+        }
+        cache[cache_key] = palette
+        return palette
+    finally:
+        if tmp_frame and tmp_frame.exists():
+            try:
+                tmp_frame.unlink()
+            except Exception:
+                pass
+
+
+def _hex_strip(h: str, fallback: str = "8ad0ee") -> str:
+    s = (h or "").strip().lstrip("#")
+    return s if len(s) == 6 else fallback
+
+
+def apply_app_themes(colors: dict, mode: str) -> None:
+    """Applies Material 3 colors live to Hyprland borders, Kitty terminals, and GTK3/GTK4."""
+    bg = colors.get("background", "#0f1417")
+    surf = colors.get("surface", "#1b2023")
+    surf_hi = colors.get("surface_high", "#252b2e")
+    fg = colors.get("foreground", "#dee3e6")
+    acc = colors.get("accent", "#8ad0ee")
+    sec = colors.get("secondary", "#b4cad5")
+    tert = colors.get("time_accent", "#c5c3ea")
+    outl = colors.get("outline", "#8a9296")
+    err = colors.get("error", "#ffb4ab")
+
+    # 1. Hyprland borders and window glow via Lua eval (zero reload needed)
+    if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        try:
+            acc_h = _hex_strip(acc, "8ad0ee").lower()
+            tert_h = _hex_strip(tert, acc_h).lower()
+            bg_h = _hex_strip(bg, "0f1417").lower()
+            lua = (
+                "hl.config({"
+                f"general={{['col.active_border']={{colors={{'rgba({acc_h}ff)','rgba({tert_h}ff)'}},angle=45}},"
+                f"['col.inactive_border']='rgba({bg_h}aa)'}},"
+                f"decoration={{glow={{color='rgba({acc_h}bb)',color_inactive='rgba({bg_h}00)'}}}}"
+                "})"
+            )
+            subprocess.run(
+                ["hyprctl", "eval", lua],
+                stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=2,
+            )
+        except Exception:
+            pass
+
+    # 2. Kitty terminal theme + live SIGUSR1 reload
+    kitty_conf = HOME / ".config" / "kitty" / "current-theme.conf"
+    if kitty_conf.parent.is_dir():
+        kitty_txt = (
+            f"background {bg}\n"
+            f"foreground {fg}\n"
+            f"cursor {acc}\n"
+            f"cursor_text_color {bg}\n"
+            f"selection_background {acc}\n"
+            f"selection_foreground {bg}\n"
+            f"url_color {acc}\n"
+            f"active_border_color {acc}\n"
+            f"inactive_border_color {outl}\n"
+            f"scrollbar_handle_color {acc}\n"
+            f"scrollbar_track_color {surf_hi}\n\n"
+            f"color0  {bg}\n"
+            f"color1  {err}\n"
+            f"color2  {sec}\n"
+            f"color3  {tert}\n"
+            f"color4  {acc}\n"
+            f"color5  {tert}\n"
+            f"color6  {acc}\n"
+            f"color7  {fg}\n"
+            f"color8  {outl}\n"
+            f"color9  {err}\n"
+            f"color10 {sec}\n"
+            f"color11 {tert}\n"
+            f"color12 {acc}\n"
+            f"color13 {tert}\n"
+            f"color14 {acc}\n"
+            f"color15 {fg}\n"
+        )
+        try:
+            tmp = kitty_conf.with_suffix(".conf.tmp")
+            tmp.write_text(kitty_txt, encoding="utf-8")
+            os.replace(tmp, kitty_conf)
+            subprocess.run(["pkill", "-USR1", "-x", "kitty"], stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+
+    # 3. GTK3 & GTK4 Breeze/Adwaita color definitions
+    gtk_css = (
+        f"@define-color borders_breeze {outl};\n"
+        f"@define-color content_view_bg_breeze {bg};\n"
+        f"@define-color error_color_breeze {err};\n"
+        f"@define-color error_color_backdrop_breeze {err};\n"
+        f"@define-color link_color_breeze {acc};\n"
+        f"@define-color link_visited_color_breeze {tert};\n"
+        f"@define-color theme_base_color_breeze {bg};\n"
+        f"@define-color theme_bg_color_breeze {surf};\n"
+        f"@define-color theme_fg_color_breeze {fg};\n"
+        f"@define-color theme_text_color_breeze {fg};\n"
+        f"@define-color theme_button_background_normal_breeze {surf_hi};\n"
+        f"@define-color theme_button_foreground_normal_breeze {fg};\n"
+        f"@define-color theme_button_decoration_focus_breeze {acc};\n"
+        f"@define-color theme_button_decoration_hover_breeze {acc};\n"
+        f"@define-color theme_header_background_breeze {bg};\n"
+        f"@define-color theme_header_background_backdrop_breeze {bg};\n"
+        f"@define-color theme_header_foreground_breeze {fg};\n"
+        f"@define-color theme_titlebar_background_breeze {bg};\n"
+        f"@define-color theme_titlebar_foreground_breeze {fg};\n"
+        f"@define-color theme_selected_bg_color_breeze {acc};\n"
+        f"@define-color theme_selected_fg_color_breeze {bg};\n"
+        f"@define-color theme_hovering_selected_bg_color_breeze {acc};\n"
+        f"@define-color theme_unfocused_base_color_breeze {bg};\n"
+        f"@define-color theme_unfocused_bg_color_breeze {surf};\n"
+        f"@define-color theme_unfocused_fg_color_breeze {fg};\n"
+        f"@define-color theme_unfocused_text_color_breeze {fg};\n"
+        f"@define-color theme_unfocused_selected_bg_color_breeze {surf_hi};\n"
+        f"@define-color theme_unfocused_selected_fg_color_breeze {fg};\n"
+        f"@define-color tooltip_background_breeze {surf};\n"
+        f"@define-color tooltip_border_breeze {outl};\n"
+        f"@define-color tooltip_text_breeze {fg};\n"
+        f"@define-color accent_bg_color {acc};\n"
+        f"@define-color accent_fg_color {bg};\n"
+        f"@define-color accent_color {acc};\n"
+        f"@define-color window_bg_color {bg};\n"
+        f"@define-color window_fg_color {fg};\n"
+        f"@define-color view_bg_color {surf};\n"
+        f"@define-color view_fg_color {fg};\n"
+        f"@define-color headerbar_bg_color {bg};\n"
+        f"@define-color headerbar_fg_color {fg};\n"
+        f"@define-color card_bg_color {surf};\n"
+        f"@define-color card_fg_color {fg};\n"
+        f"@define-color popover_bg_color {surf_hi};\n"
+        f"@define-color popover_fg_color {fg};\n"
+    )
+    for gtk_dir in (HOME / ".config" / "gtk-3.0", HOME / ".config" / "gtk-4.0"):
+        if gtk_dir.is_dir():
+            try:
+                p = gtk_dir / "colors.css"
+                tmp = p.with_suffix(".css.tmp")
+                tmp.write_text(gtk_css, encoding="utf-8")
+                os.replace(tmp, p)
+            except Exception:
+                pass
+
+    # 4. Obsidian live CSS snippet sync (if sync-obsidian-theme is installed)
+    obs_sync = HOME / ".local" / "bin" / "sync-obsidian-theme"
+    if obs_sync.is_file():
+        try:
+            subprocess.Popen(
+                [
+                    str(obs_sync),
+                    "--bg", bg, "--fg", fg, "--accent", acc,
+                    "--secondary", sec, "--tertiary", tert,
+                    "--surface", surf, "--surface-high", surf_hi,
+                    "--error", err, "--mode", mode, "--source", "matugen",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception:
+            pass
+
+
+def cmd_apply(args) -> int:
+    prev = load_json_dict(MATUGEN_STATE)
+    cache = load_json_dict(MATUGEN_CACHE)
+
+    scheme = args.scheme if args.scheme in VALID_SCHEMES else "scheme-tonal-spot"
+    mode = "light" if args.mode == "light" else "dark"
+
+    # Prefer live vibe_state.json workspace wallpapers, falling back to previous Matugen entries.
+    ws_wallpapers = {}
+    prev_ws_wps = prev.get("workspaceWallpapers")
+    if isinstance(prev_ws_wps, dict):
+        for k, v in prev_ws_wps.items():
+            if v and Path(str(v)).is_file():
+                ws_wallpapers[str(k)] = str(Path(str(v)).resolve())
+    ws_wallpapers.update(load_vibe_workspace_wallpapers())
+
+    wallpapers_map = dict(prev.get("wallpapers") or {}) if isinstance(prev.get("wallpapers"), dict) else {}
+    wp_arg = (args.wallpaper or "").strip()
+    mon = (getattr(args, "monitor", "") or "").strip()
+    ws_arg = (getattr(args, "workspace", "") or "").strip()
+
+    explicit_wp = ""
+    if wp_arg and Path(wp_arg).is_file():
+        explicit_wp = str(Path(wp_arg).resolve())
+
+    if ws_arg and explicit_wp:
+        ws_wallpapers[ws_arg] = explicit_wp
+    elif mon and mon.lower() != "all" and explicit_wp:
+        wallpapers_map[mon] = explicit_wp
+    elif mon.lower() == "all":
+        wallpapers_map = {}
+
+    # Extract Material 3 palettes for every known workspace wallpaper!
+    ws_colors = {}
+    for ws_id, wp_path in sorted(ws_wallpapers.items()):
+        p = Path(wp_path)
+        if not p.is_file():
+            continue
+        try:
+            ws_colors[ws_id] = extract_colors(p, scheme, mode, cache)
+        except Exception:
+            pass
+
+    cur_ws = ws_arg or active_workspace_id()
+    primary_wp = explicit_wp or ws_wallpapers.get(cur_ws) or resolve_default_wallpaper()
+    if not primary_wp or not Path(primary_wp).is_file():
+        print("Error: no valid wallpaper image/GIF/MP4 found", file=sys.stderr)
+        return 1
+
+    if cur_ws in ws_colors and not explicit_wp:
+        colors = ws_colors[cur_ws]
+    else:
+        colors = extract_colors(Path(primary_wp), scheme, mode, cache)
+        if ws_arg:
+            ws_colors[ws_arg] = colors
+
+    # Keep global fallback wallpaper only when explicitly requested for all displays or no workspace map exists
+    fallback_wp = ""
+    if explicit_wp and not ws_arg and (not mon or mon.lower() == "all"):
+        fallback_wp = explicit_wp
+    elif not ws_wallpapers:
+        fallback_wp = primary_wp
+
+    payload = {
+        "enabled": True,
+        "scheme": scheme,
+        "mode": mode,
+        "wallpaper": fallback_wp,
+        "wallpapers": wallpapers_map,
+        "workspaceWallpapers": ws_wallpapers,
+        "workspaceColors": ws_colors,
+        "activeWorkspace": cur_ws,
+        "colors": colors,
+    }
+    atomic_write_json(MATUGEN_CACHE, cache)
+    atomic_write_json(MATUGEN_STATE, payload)
+    apply_app_themes(colors, mode)
+    pause_vibe()
+    print(json.dumps(payload))
+    return 0
+
+
+def cmd_sync_workspace(args) -> int:
+    """Extracts & activates Material 3 colors for a specific workspace wallpaper."""
+    prev = load_json_dict(MATUGEN_STATE)
+    if not prev.get("enabled"):
+        return 0
+    cache = load_json_dict(MATUGEN_CACHE)
+    ws_id = str(args.workspace).strip()
+    wp_arg = (args.wallpaper or "").strip()
+    scheme = prev.get("scheme") if prev.get("scheme") in VALID_SCHEMES else "scheme-tonal-spot"
+    mode = "light" if prev.get("mode") == "light" else "dark"
+
+    ws_wallpapers = dict(prev.get("workspaceWallpapers") or {}) if isinstance(prev.get("workspaceWallpapers"), dict) else {}
+    ws_colors = dict(prev.get("workspaceColors") or {}) if isinstance(prev.get("workspaceColors"), dict) else {}
+
+    wp_str = wp_arg or ws_wallpapers.get(ws_id) or load_vibe_workspace_wallpapers().get(ws_id, "")
+    if not wp_str or not Path(wp_str).is_file():
+        return 1
+    resolved_wp = str(Path(wp_str).resolve())
+    colors = extract_colors(Path(resolved_wp), scheme, mode, cache)
+
+    ws_wallpapers[ws_id] = resolved_wp
+    ws_colors[ws_id] = colors
+    prev["workspaceWallpapers"] = ws_wallpapers
+    prev["workspaceColors"] = ws_colors
+    prev["activeWorkspace"] = ws_id
+    prev["colors"] = colors
+
+    atomic_write_json(MATUGEN_CACHE, cache)
+    atomic_write_json(MATUGEN_STATE, prev)
+    apply_app_themes(colors, mode)
+    return 0
+
+
+def cmd_disable(_args) -> int:
+    prev = load_json_dict(MATUGEN_STATE)
+    prev["enabled"] = False
+    atomic_write_json(MATUGEN_STATE, prev)
+    resume_vibe()
+    # Re-apply active Vibe theme to restore GTK/Kitty/Hyprland colors if vibe-manager exists.
+    vibe_mgr = HOME / ".config" / "hypr" / "scripts" / "vibe-manager"
+    cur_vibe = HOME / ".cache" / "current_vibe"
+    if vibe_mgr.is_file() and cur_vibe.is_file():
+        try:
+            v = cur_vibe.read_text(encoding="utf-8").strip()
+            if v:
+                subprocess.Popen([str(vibe_mgr), v], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+    print(json.dumps(prev))
+    return 0
+
+
+def cmd_status(_args) -> int:
+    if MATUGEN_STATE.is_file():
+        print(MATUGEN_STATE.read_text(encoding="utf-8"))
+    else:
+        print(json.dumps({"enabled": False}))
+    return 0
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description="Matugen Material 3 theme switcher")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    pa = sub.add_parser("apply")
+    pa.add_argument("wallpaper", nargs="?", default="")
+    pa.add_argument("--monitor", default="")
+    pa.add_argument("--workspace", default="")
+    pa.add_argument("--scheme", default="scheme-tonal-spot")
+    pa.add_argument("--mode", default="dark", choices=["dark", "light"])
+    pa.set_defaults(func=cmd_apply)
+
+    psw = sub.add_parser("sync-workspace")
+    psw.add_argument("workspace")
+    psw.add_argument("wallpaper", nargs="?", default="")
+    psw.set_defaults(func=cmd_sync_workspace)
+
+    pd = sub.add_parser("disable")
+    pd.set_defaults(func=cmd_disable)
+
+    ps = sub.add_parser("status")
+    ps.set_defaults(func=cmd_status)
+
+    args = p.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

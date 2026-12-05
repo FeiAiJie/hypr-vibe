@@ -1,0 +1,8 @@
+[package]
+name = "pactl-relay"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tokio = { workspace = true }
+relay-core = { path = "../relay-core" }

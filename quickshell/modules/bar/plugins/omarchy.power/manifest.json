@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "omarchy.power",
+  "name": "Power",
+  "version": "1.0.0",
+  "author": "Omarchy",
+  "description": "Power button that opens the Power tray popup.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Power",
+    "category": "System",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

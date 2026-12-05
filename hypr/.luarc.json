@@ -1,0 +1,11 @@
+{
+  "runtime": {
+    "path": ["?.lua", "conf.d/?.lua"]
+  },
+  "workspace": {
+    "library": ["."]
+  },
+  "diagnostics": {
+    "globals": ["hl"]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "workspace-apps",
+  "name": "Workspace Apps",
+  "version": "1.0.0",
+  "author": "local",
+  "description": "Displays icons of applications running on the active workspace.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Workspace Apps",
+    "category": "Workspaces",
+    "defaultSection": "centerLeft",
+    "allowMultiple": false
+  }
+}

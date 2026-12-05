@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "omarchy.media",
+  "name": "Media Pill",
+  "version": "1.0.0",
+  "author": "Omarchy",
+  "description": "Compact end-4 style Now Playing bar pill with play/pause and scroll-to-skip.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Media",
+    "category": "Audio",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

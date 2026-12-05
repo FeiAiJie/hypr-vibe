@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Hypr Vibe
+Description=Hypr Vibe SDDM theme with kanji clock, ripple shader, and vibe-system color integration.
+Author=FeiAiJie (layout inspired by xCaptaiN09)
+License=MIT
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+QtVersion=6
+X-SDDM-Theme-InterfaceVersion=2

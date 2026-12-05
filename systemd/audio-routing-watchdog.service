@@ -1,0 +1,15 @@
+[Unit]
+Description=EasyEffects/PipeWire audio routing drift watchdog (optional)
+After=pipewire-pulse.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+# Set HESUVI_SINK to a PipeWire sink name to route that headset through HeSuVi 7.1:
+# Environment=HESUVI_SINK=alsa_output.usb-Your_Headset-00.analog-stereo
+ExecStart=%h/.config/hypr/scripts/audio-routing-watchdog
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

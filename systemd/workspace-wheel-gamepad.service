@@ -1,0 +1,12 @@
+[Unit]
+Description=Gamepad input listener for the Quickshell Workspace Selector Wheel (optional)
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/hypr/scripts/workspace-wheel-gamepad
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,7 @@
+# OpenRGB synchronization settings (opt-in; set OPENRGB_ENABLED=1 if using OpenRGB).
+OPENRGB_ENABLED=0
+OPENRGB_CLIENT="127.0.0.1:6742"
+OPENRGB_MODE="Direct"
+OPENRGB_COLOR_ROLE="PRIMARY"
+# Space-separated OpenRGB device indices allowed for vibe synchronization.
+OPENRGB_ALLOWED_DEVICES=""

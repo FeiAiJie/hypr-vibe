@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "omarchy.ime",
+  "name": "Input Method",
+  "version": "1.0.0",
+  "author": "Omarchy",
+  "description": "Input method indicator with its own standalone dropdown popup.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Input Method",
+    "category": "System",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

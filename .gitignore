@@ -1,0 +1,34 @@
+# Build outputs and temporary files
+vibe-system/daemon/target/
+*.tmp
+*.bak
+*.bak_*
+__pycache__/
+*.pyc
+
+# Machine-specific generated Hyprland configs (use *.example templates)
+hypr/display.json
+hypr/conf.d/monitors.lua
+hypr/conf.d/workspaces.lua
+hypr/weather-vibes.conf
+hypr/rgb-devices.conf
+
+# Quickshell runtime state, compiled helper binary, and personal media
+quickshell/app-usage.json
+quickshell/archnotes.json
+quickshell/presets.json
+quickshell/avatar.png
+quickshell/scripts/get_workspace_icons
+quickshell/sounds/*.mp3
+quickshell/sounds/*.ogg
+quickshell/sounds/*.opus
+quickshell/sounds/*.flac
+quickshell/sounds/*.wav
+quickshell/sounds/*.m4a
+
+# SDDM optional user-supplied media
+sddm-theme-vibe/assets/*.jpg
+sddm-theme-vibe/assets/*.jpeg
+sddm-theme-vibe/assets/*.png
+sddm-theme-vibe/assets/*.webp
+sddm-theme-vibe/theme.conf

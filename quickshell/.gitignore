@@ -1,0 +1,4 @@
+# Ignore mutable runtime state files and atomic write temps.
+app-usage.json
+archnotes.json
+*.tmp

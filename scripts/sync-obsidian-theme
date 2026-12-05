@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""Syncs active Matugen or Vibe desktop palette into Obsidian CSS snippets."""
+
+import argparse
+import colorsys
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+MATUGEN_STATE = HOME / ".cache" / "matugen_theme.json"
+VIBE_STATE = HOME / ".cache" / "vibe_state.json"
+OBSIDIAN_JSON = HOME / ".config" / "obsidian" / "obsidian.json"
+SNIPPET_NAME = "hypr-vibe-live"
+
+
+def _load_json(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _hex_to_rgb(value: str, fallback=(15, 20, 23)) -> tuple[int, int, int]:
+    s = (value or "").strip().lstrip("#")
+    if len(s) != 6:
+        return fallback
+    try:
+        return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+    except ValueError:
+        return fallback
+
+
+def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
+    return "#{:02x}{:02x}{:02x}".format(
+        max(0, min(255, int(round(rgb[0])))),
+        max(0, min(255, int(round(rgb[1])))),
+        max(0, min(255, int(round(rgb[2])))),
+    )
+
+
+def _rgb_triplet(rgb: tuple[int, int, int]) -> str:
+    return f"{int(round(rgb[0]))}, {int(round(rgb[1]))}, {int(round(rgb[2]))}"
+
+
+def _mix(c1: tuple[int, int, int], c2: tuple[int, int, int], t: float) -> tuple[int, int, int]:
+    t = max(0.0, min(1.0, t))
+    return (
+        int(round(c1[0] + (c2[0] - c1[0]) * t)),
+        int(round(c1[1] + (c2[1] - c1[1]) * t)),
+        int(round(c1[2] + (c2[2] - c1[2]) * t)),
+    )
+
+
+def _luminance(rgb: tuple[int, int, int]) -> float:
+    return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255.0
+
+
+def _rgb_to_hsl(rgb: tuple[int, int, int]) -> tuple[int, int, int]:
+    h, l, s = colorsys.rgb_to_hls(rgb[0] / 255.0, rgb[1] / 255.0, rgb[2] / 255.0)
+    return int(round(h * 360)), int(round(s * 100)), int(round(l * 100))
+
+
+def _active_workspace_id() -> str:
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return ""
+    try:
+        res = subprocess.run(
+            ["hyprctl", "-j", "activeworkspace"],
+            capture_output=True,
+            text=True,
+            timeout=1.5,
+        )
+        if res.returncode == 0:
+            data = json.loads(res.stdout)
+            if isinstance(data, dict) and data.get("id") is not None:
+                return str(data["id"])
+    except Exception:
+        pass
+    return ""
+
+
+def resolve_palette(args) -> dict:
+    """Resolves active colors from CLI overrides, Matugen state, or Vibe state."""
+    if args.bg and args.accent:
+        bg = args.bg
+        fg = args.fg or ("#1c1b1f" if _luminance(_hex_to_rgb(bg)) > 0.5 else "#e6e1e5")
+        acc = args.accent
+        tert = args.tertiary or acc
+        mode = args.mode or ("light" if _luminance(_hex_to_rgb(bg)) > 0.5 else "dark")
+        return {
+            "source": args.source or "live",
+            "mode": mode,
+            "background": bg,
+            "surface": args.surface or "",
+            "surface_high": args.surface_high or "",
+            "foreground": fg,
+            "accent": acc,
+            "secondary": args.secondary or "",
+            "tertiary": tert,
+            "error": args.error or "#f38ba8",
+        }
+
+    mat = _load_json(MATUGEN_STATE)
+    if mat.get("enabled"):
+        ws_id = _active_workspace_id() or str(mat.get("activeWorkspace") or "")
+        ws_cols = mat.get("workspaceColors") or {}
+        cols = ws_cols.get(ws_id) if isinstance(ws_cols, dict) and ws_id in ws_cols else (mat.get("colors") or {})
+        if isinstance(cols, dict) and cols.get("background"):
+            mode = "light" if mat.get("mode") == "light" else "dark"
+            return {
+                "source": f"matugen ({mat.get('scheme', 'tonal-spot')}, {mode})",
+                "mode": mode,
+                "background": cols.get("background", "#0f1417"),
+                "surface": cols.get("surface", ""),
+                "surface_high": cols.get("surface_high", ""),
+                "foreground": cols.get("foreground", "#dee3e6"),
+                "accent": cols.get("accent", "#8ad0ee"),
+                "secondary": cols.get("secondary", ""),
+                "tertiary": cols.get("time_accent", cols.get("accent", "#c5c3ea")),
+                "error": cols.get("error", "#ffb4ab"),
+            }
+
+    vibe = _load_json(VIBE_STATE)
+    bg = vibe.get("bg") or "#14161f"
+    fg = vibe.get("fg") or "#e6e8f2"
+    acc = vibe.get("accent") or "#8ea6ff"
+    tert = vibe.get("time_accent") or acc
+    mode = "light" if _luminance(_hex_to_rgb(bg)) > 0.5 else "dark"
+    return {
+        "source": f"vibe ({vibe.get('state', 'default')})",
+        "mode": mode,
+        "background": bg,
+        "surface": "",
+        "surface_high": "",
+        "foreground": fg,
+        "accent": acc,
+        "secondary": "",
+        "tertiary": tert,
+        "error": "#f38ba8",
+    }
+
+
+def discover_vaults() -> list[Path]:
+    """Discovers Obsidian vaults from OBSIDIAN_VAULTS env var or obsidian.json."""
+    vaults: list[Path] = []
+    seen: set[str] = set()
+
+    def add(p: Path) -> None:
+        if not p.is_dir():
+            return
+        if not (p / ".obsidian").is_dir():
+            return
+        key = str(p.resolve())
+        if key not in seen:
+            seen.add(key)
+            vaults.append(p.resolve())
+
+    env_val = os.environ.get("OBSIDIAN_VAULTS", "").strip()
+    if env_val:
+        for seg in env_val.split(":"):
+            if seg.strip():
+                add(Path(seg.strip()).expanduser())
+
+    cfg = _load_json(OBSIDIAN_JSON)
+    vmap = cfg.get("vaults")
+    if isinstance(vmap, dict):
+        for entry in vmap.values():
+            if isinstance(entry, dict) and entry.get("path"):
+                add(Path(str(entry["path"])).expanduser())
+
+    return vaults
+
+
+def build_css(pal: dict) -> str:
+    """Builds an Obsidian + AnuPpuccin compatible live theme CSS snippet."""
+    bg = _hex_to_rgb(pal["background"], (15, 20, 23))
+    fg = _hex_to_rgb(pal["foreground"], (222, 227, 230))
+    acc = _hex_to_rgb(pal["accent"], (138, 208, 238))
+    tert = _hex_to_rgb(pal["tertiary"], acc)
+    sec = _hex_to_rgb(pal["secondary"], _mix(acc, fg, 0.35)) if pal.get("secondary") else _mix(acc, fg, 0.35)
+    err = _hex_to_rgb(pal.get("error", "#f38ba8"), (243, 139, 168))
+
+    is_light = pal.get("mode") == "light" or _luminance(bg) > 0.5
+    depth_target = (255, 255, 255) if is_light else (0, 0, 0)
+    lift_target = (0, 0, 0) if is_light else (255, 255, 255)
+
+    crust = _mix(bg, depth_target, 0.28)
+    mantle = _mix(bg, depth_target, 0.14)
+    base = bg
+    surf0 = _hex_to_rgb(pal["surface"]) if pal.get("surface") else _mix(bg, lift_target, 0.06)
+    surf1 = _hex_to_rgb(pal["surface_high"]) if pal.get("surface_high") else _mix(bg, lift_target, 0.11)
+    surf2 = _mix(surf1, lift_target, 0.08)
+
+    overlay0 = _mix(base, fg, 0.36)
+    overlay1 = _mix(base, fg, 0.48)
+    overlay2 = _mix(base, fg, 0.58)
+    subtext0 = _mix(base, fg, 0.70)
+    subtext1 = _mix(base, fg, 0.84)
+
+    acc_hover = _mix(acc, lift_target, 0.16)
+    on_accent = (17, 17, 27) if _luminance(acc) > 0.45 else (248, 250, 252)
+    h, s, l = _rgb_to_hsl(acc)
+
+    h1 = _rgb_to_hex(acc)
+    h2 = _rgb_to_hex(tert)
+    h3 = _rgb_to_hex(_mix(acc, tert, 0.5))
+    h4 = _rgb_to_hex(sec)
+    h5 = _rgb_to_hex(_mix(sec, fg, 0.35))
+    h6 = _rgb_to_hex(subtext1)
+
+    return f"""/* Auto-generated by sync-obsidian-theme — source: {pal['source']} */
+body.theme-dark,
+body.theme-light {{
+  /* AnuPpuccin custom RGB triplet hooks */
+  --ctp-custom-crust: {_rgb_triplet(crust)};
+  --ctp-custom-mantle: {_rgb_triplet(mantle)};
+  --ctp-custom-base: {_rgb_triplet(base)};
+  --ctp-custom-surface0: {_rgb_triplet(surf0)};
+  --ctp-custom-surface1: {_rgb_triplet(surf1)};
+  --ctp-custom-surface2: {_rgb_triplet(surf2)};
+  --ctp-custom-overlay0: {_rgb_triplet(overlay0)};
+  --ctp-custom-overlay1: {_rgb_triplet(overlay1)};
+  --ctp-custom-overlay2: {_rgb_triplet(overlay2)};
+  --ctp-custom-subtext0: {_rgb_triplet(subtext0)};
+  --ctp-custom-subtext1: {_rgb_triplet(subtext1)};
+  --ctp-custom-text: {_rgb_triplet(fg)};
+  --ctp-accent: {_rgb_triplet(acc)};
+
+  /* Core Obsidian accent HSL & tokens */
+  --accent-h: {h};
+  --accent-s: {s}%;
+  --accent-l: {l}%;
+  --color-accent: {_rgb_to_hex(acc)};
+  --color-accent-1: {_rgb_to_hex(acc)};
+  --color-accent-2: {_rgb_to_hex(acc_hover)};
+  --color-accent-hsl: {h}, {s}%, {l}%;
+
+  /* Core Obsidian surfaces */
+  --background-primary: {_rgb_to_hex(base)};
+  --background-primary-alt: {_rgb_to_hex(mantle)};
+  --background-secondary: {_rgb_to_hex(mantle)};
+  --background-secondary-alt: {_rgb_to_hex(crust)};
+  --titlebar-background: {_rgb_to_hex(crust)};
+  --titlebar-background-focused: {_rgb_to_hex(crust)};
+  --ribbon-background: {_rgb_to_hex(crust)};
+  --ribbon-background-collapsed: {_rgb_to_hex(crust)};
+  --tab-container-background: {_rgb_to_hex(crust)};
+
+  /* Borders, inputs, hover, and selection */
+  --background-modifier-border: rgba({_rgb_triplet(overlay0)}, 0.32);
+  --background-modifier-border-hover: rgba({_rgb_triplet(acc)}, 0.45);
+  --background-modifier-border-focus: {_rgb_to_hex(acc)};
+  --background-modifier-form-field: {_rgb_to_hex(surf0)};
+  --background-modifier-hover: rgba({_rgb_triplet(acc)}, 0.14);
+  --background-modifier-active-hover: rgba({_rgb_triplet(acc)}, 0.22);
+  --background-modifier-error: {_rgb_to_hex(err)};
+  --background-modifier-error-rgb: {_rgb_triplet(err)};
+
+  /* Text & typography */
+  --text-normal: {_rgb_to_hex(fg)};
+  --text-muted: {_rgb_to_hex(subtext0)};
+  --text-faint: {_rgb_to_hex(overlay1)};
+  --text-accent: {_rgb_to_hex(acc)};
+  --text-accent-hover: {_rgb_to_hex(acc_hover)};
+  --text-on-accent: {_rgb_to_hex(on_accent)};
+  --text-selection: rgba({_rgb_triplet(acc)}, 0.26);
+
+  /* Interactive controls */
+  --interactive-normal: {_rgb_to_hex(surf0)};
+  --interactive-hover: {_rgb_to_hex(surf1)};
+  --interactive-accent: {_rgb_to_hex(acc)};
+  --interactive-accent-hover: {_rgb_to_hex(acc_hover)};
+
+  /* Links, tags, headings, code, and navigation */
+  --link-color: {_rgb_to_hex(acc)};
+  --link-color-hover: {_rgb_to_hex(acc_hover)};
+  --link-external-color: {_rgb_to_hex(tert)};
+  --link-external-color-hover: {_rgb_to_hex(acc_hover)};
+  --link-unresolved-color: {_rgb_to_hex(overlay2)};
+  --tag-color: {_rgb_to_hex(acc)};
+  --tag-background: rgba({_rgb_triplet(acc)}, 0.14);
+  --tag-background-hover: rgba({_rgb_triplet(acc)}, 0.24);
+  --code-background: {_rgb_to_hex(surf0)};
+  --code-normal: {_rgb_to_hex(subtext1)};
+  --blockquote-border-color: {_rgb_to_hex(acc)};
+  --nav-item-color: {_rgb_to_hex(subtext0)};
+  --nav-item-color-hover: {_rgb_to_hex(fg)};
+  --nav-item-color-active: {_rgb_to_hex(acc)};
+  --nav-item-background-hover: rgba({_rgb_triplet(acc)}, 0.10);
+  --nav-item-background-active: rgba({_rgb_triplet(acc)}, 0.18);
+  --tab-text-color-focused-active: {_rgb_to_hex(acc)};
+  --tab-text-color-focused-active-current: {_rgb_to_hex(acc)};
+  --h1-color: {h1};
+  --h2-color: {h2};
+  --h3-color: {h3};
+  --h4-color: {h4};
+  --h5-color: {h5};
+  --h6-color: {h6};
+}}
+"""
+
+
+def enable_snippet(vault: Path) -> None:
+    """Ensures SNIPPET_NAME is present in appearance.json enabledCssSnippets."""
+    app_json = vault / ".obsidian" / "appearance.json"
+    data = _load_json(app_json)
+    enabled = data.get("enabledCssSnippets")
+    if not isinstance(enabled, list):
+        enabled = []
+    if SNIPPET_NAME not in enabled:
+        enabled.append(SNIPPET_NAME)
+        data["enabledCssSnippets"] = enabled
+        tmp = app_json.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, app_json)
+
+
+def sync_vault(vault: Path, css_text: str) -> None:
+    """Writes the CSS snippet in-place so Obsidian's file watcher hot-reloads it."""
+    snippets_dir = vault / ".obsidian" / "snippets"
+    snippets_dir.mkdir(parents=True, exist_ok=True)
+    snippet_file = snippets_dir / f"{SNIPPET_NAME}.css"
+    if snippet_file.is_file():
+        try:
+            if snippet_file.read_text(encoding="utf-8") == css_text:
+                enable_snippet(vault)
+                return
+        except Exception:
+            pass
+    snippet_file.write_text(css_text, encoding="utf-8")
+    enable_snippet(vault)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Sync live Matugen/Vibe colors to Obsidian")
+    parser.add_argument("--bg", default="")
+    parser.add_argument("--fg", default="")
+    parser.add_argument("--accent", default="")
+    parser.add_argument("--tertiary", default="")
+    parser.add_argument("--secondary", default="")
+    parser.add_argument("--surface", default="")
+    parser.add_argument("--surface-high", default="")
+    parser.add_argument("--error", default="")
+    parser.add_argument("--mode", default="")
+    parser.add_argument("--source", default="")
+    args = parser.parse_args()
+
+    vaults = discover_vaults()
+    if not vaults:
+        return 0
+
+    pal = resolve_palette(args)
+    css = build_css(pal)
+    for vault in vaults:
+        try:
+            sync_vault(vault, css)
+        except Exception as exc:
+            print(f"sync-obsidian-theme: failed for {vault}: {exc}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

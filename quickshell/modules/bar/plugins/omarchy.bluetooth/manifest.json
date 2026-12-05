@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "omarchy.bluetooth",
+  "name": "Bluetooth",
+  "version": "1.0.0",
+  "author": "Omarchy",
+  "description": "Bluetooth indicator that opens the Bluetooth tray popup.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Bluetooth",
+    "category": "Connectivity",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

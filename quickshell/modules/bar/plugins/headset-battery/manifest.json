@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "headset-battery",
+  "name": "Headset Battery",
+  "version": "1.0.0",
+  "author": "local",
+  "description": "Wireless headset battery status from OpenLinkHub; self-hides when disconnected.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Headset Battery",
+    "category": "System",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

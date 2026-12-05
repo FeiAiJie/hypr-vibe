@@ -1,0 +1,12 @@
+[Unit]
+Description=Hyprland dynamic window-layout watcher daemon
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/hypr/scripts/vibe-window-layout
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

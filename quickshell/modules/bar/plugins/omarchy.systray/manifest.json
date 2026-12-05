@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "omarchy.systray",
+  "name": "System Tray",
+  "version": "1.0.0",
+  "author": "Omarchy",
+  "description": "StatusNotifierItem system tray icons with native right-click menus.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "System Tray",
+    "category": "System",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

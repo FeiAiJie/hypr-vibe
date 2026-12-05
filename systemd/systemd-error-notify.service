@@ -1,0 +1,12 @@
+[Unit]
+Description=Desktop notifications for failed systemd units
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/hypr/scripts/systemd-error-notify
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

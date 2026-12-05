@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "omarchy.profile-avatar",
+  "name": "Profile Avatar",
+  "version": "1.0.0",
+  "author": "Omarchy",
+  "description": "Avatar button that opens the Performance tray popup.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Profile Avatar",
+    "category": "System",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

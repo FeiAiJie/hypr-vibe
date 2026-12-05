@@ -1,0 +1,30 @@
+[workspace]
+members = [
+    "crates/vibe-common",
+    "crates/vibe-rgb-daemon",
+    "crates/vibe-engine",
+    "crates/vibe-manager",
+    "crates/vibe-notify",
+    "crates/vibe-workspace",
+    "crates/vibe-ui",
+    "crates/vibe-wallpaper-pool",
+    "crates/vibe-window-layout",
+    "crates/pactl-relay",
+    "crates/relay-core",
+    "crates/preset-watcher-relay",
+    "crates/systemd-error-notify",
+    "crates/cursor-edge-warp",
+    "crates/workspace-icons",
+    "crates/audio-routing-watchdog",
+    "crates/steam-link-audio-switch",
+    "crates/ricectl",
+    "crates/vibe-media-daemon",
+]
+resolver = "2"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["full"] }
+thiserror = "1.0"
+libc = "0.2"

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "omarchy.network",
+  "name": "Network",
+  "version": "1.0.0",
+  "author": "Omarchy",
+  "description": "Network indicator that opens the Network tray popup.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Network",
+    "category": "Connectivity",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

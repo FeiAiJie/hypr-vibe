@@ -1,0 +1,15 @@
+{
+    "Example Material Dark": {
+        "savedAt": "2026-01-01T00:00:00Z",
+        "wallpaperFit": "cover",
+        "matugenEnabled": true,
+        "matugenScheme": "scheme-tonal-spot",
+        "matugenMode": "dark",
+        "matugenWallpaper": "",
+        "previewAccent": "#89b4fa",
+        "workspaceWallpapers": {
+            "1": "~/Pictures/Wallpapers/night/example-1.jpg",
+            "2": "~/Pictures/Wallpapers/clear/example-2.jpg"
+        }
+    }
+}

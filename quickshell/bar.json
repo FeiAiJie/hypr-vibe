@@ -1,0 +1,66 @@
+{
+    "position": "top",
+    "barStyle": "islands",
+    "layoutPreset": "end4",
+    "visualizerMode": "wave",
+    "wallpaperFit": "smart",
+    "monitors": {},
+    "layout": {
+        "left": [
+            {
+                "id": "omarchy.arch-logo"
+            },
+            {
+                "id": "workspace-apps"
+            }
+        ],
+        "center": [
+            {
+                "id": "omarchy.clock"
+            },
+            {
+                "id": "omarchy.workspaces"
+            },
+            {
+                "id": "omarchy.weather"
+            },
+            {
+                "id": "omarchy.hourly"
+            }
+        ],
+        "centerLeft": [],
+        "centerRight": [],
+        "right": [
+            {
+                "id": "omarchy.media"
+            },
+            {
+                "id": "omarchy.systray"
+            },
+            {
+                "id": "headset-battery"
+            },
+            {
+                "id": "omarchy.ime"
+            },
+            {
+                "id": "omarchy.notifications"
+            },
+            {
+                "id": "omarchy.network"
+            },
+            {
+                "id": "omarchy.bluetooth"
+            },
+            {
+                "id": "omarchy.volume"
+            },
+            {
+                "id": "omarchy.profile-avatar"
+            },
+            {
+                "id": "omarchy.power"
+            }
+        ]
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "omarchy.battery",
+  "name": "Device Battery",
+  "version": "1.0.0",
+  "author": "Omarchy",
+  "description": "Battery status pill; self-hides on a device with no battery.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Device Battery",
+    "category": "System",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

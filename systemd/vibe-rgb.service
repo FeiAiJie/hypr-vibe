@@ -1,0 +1,12 @@
+[Unit]
+Description=Vibe RGB hardware sync daemon (OpenRGB, Govee LAN, ckb-next)
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/hypr/scripts/vibe-rgb-daemon
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

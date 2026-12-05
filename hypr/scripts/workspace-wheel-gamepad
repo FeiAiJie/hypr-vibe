@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+# Watches gamepads with inotify hotplug and drives Workspace Selector Wheel.
+import ctypes
+import os
+import select
+import subprocess
+import time
+from evdev import InputDevice, ecodes, list_devices
+
+AXIS_DEADZONE = 8000
+DEBOUNCE_SECONDS = 0.25
+IN_CREATE = 0x00000100
+IN_DELETE = 0x00000200
+IN_ATTRIB = 0x00000004
+IN_NONBLOCK = 0x00000800
+IN_CLOEXEC = 0x00080000
+GAMEPAD_BTNS = (ecodes.BTN_GAMEPAD, ecodes.BTN_JOYSTICK)
+
+
+# Opens an inotify fd watching /dev/input for device hotplug events.
+def open_input_watcher():
+    try:
+        libc = ctypes.CDLL("libc.so.6", use_errno=True)
+        fd = libc.inotify_init1(IN_NONBLOCK | IN_CLOEXEC)
+        if fd < 0:
+            return None
+        wd = libc.inotify_add_watch(fd, b"/dev/input", IN_CREATE | IN_DELETE | IN_ATTRIB)
+        if wd < 0:
+            os.close(fd)
+            return None
+        return fd
+    except OSError:
+        return None
+
+
+# Drains pending bytes from a non-blocking inotify file descriptor.
+def drain_inotify(fd):
+    while True:
+        try:
+            if not os.read(fd, 4096):
+                break
+        except BlockingIOError:
+            break
+        except OSError:
+            break
+
+
+# Synchronizes open gamepad handles with currently connected /dev/input nodes.
+def sync_gamepads(pads_by_path):
+    present = set(list_devices())
+    for path in list(pads_by_path):
+        if path not in present:
+            pads_by_path.pop(path).close()
+
+    for path in sorted(present):
+        if path in pads_by_path:
+            continue
+        try:
+            dev = InputDevice(path)
+        except OSError:
+            continue
+        caps = dev.capabilities().get(ecodes.EV_KEY, [])
+        if any(code in caps for code in GAMEPAD_BTNS):
+            pads_by_path[path] = dev
+        else:
+            dev.close()
+
+
+# Queries Quickshell IPC to suppress gamepad input while fullscreen is active.
+def is_fullscreen():
+    try:
+        out = subprocess.run(
+            ["qs", "ipc", "call", "workspacewheel", "isFullscreen"],
+            capture_output=True,
+            text=True,
+            timeout=1,
+        )
+        return out.stdout.strip() == "1"
+    except Exception:
+        return False
+
+
+# Sends a single workspace wheel step command via Quickshell IPC.
+def step(delta):
+    try:
+        subprocess.run(
+            ["qs", "ipc", "call", "workspacewheel", "step", str(delta)],
+            timeout=1,
+        )
+    except Exception:
+        pass
+
+
+# Maps a raw evdev event to a wheel step delta (-1, 1) or None.
+def event_delta(event):
+    if event.type != ecodes.EV_ABS:
+        return None
+    if event.code == ecodes.ABS_HAT0Y:
+        if event.value < 0:
+            return -1
+        if event.value > 0:
+            return 1
+    elif event.code == ecodes.ABS_Y:
+        if event.value < -AXIS_DEADZONE:
+            return -1
+        if event.value > AXIS_DEADZONE:
+            return 1
+    return None
+
+
+# Blocks on evdev and inotify descriptors, handling hotplug without restarts.
+def main():
+    watcher_fd = open_input_watcher()
+    pads_by_path = {}
+    sync_gamepads(pads_by_path)
+    last_move = 0.0
+
+    try:
+        while True:
+            read_list = list(pads_by_path.values())
+            if watcher_fd is not None:
+                read_list.append(watcher_fd)
+            timeout = None if watcher_fd is not None else 10.0
+            ready, _, _ = select.select(read_list, [], [], timeout)
+
+            if watcher_fd is None and not ready:
+                sync_gamepads(pads_by_path)
+                continue
+
+            if watcher_fd is not None and watcher_fd in ready:
+                drain_inotify(watcher_fd)
+                time.sleep(0.1)
+                sync_gamepads(pads_by_path)
+
+            for item in ready:
+                if item == watcher_fd:
+                    continue
+                try:
+                    for event in item.read():
+                        delta = event_delta(event)
+                        if delta is None:
+                            continue
+                        now = time.monotonic()
+                        if now - last_move < DEBOUNCE_SECONDS:
+                            continue
+                        if is_fullscreen():
+                            continue
+                        step(delta)
+                        last_move = now
+                except OSError:
+                    pads_by_path.pop(item.path, None)
+                    item.close()
+    finally:
+        for pad in pads_by_path.values():
+            pad.close()
+        if watcher_fd is not None:
+            os.close(watcher_fd)
+
+
+if __name__ == "__main__":
+    main()

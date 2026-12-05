@@ -1,0 +1,13 @@
+[Unit]
+Description=PipeWire/PulseAudio event broadcast relay for Quickshell
+After=pipewire-pulse.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/hypr/scripts/pactl-relay
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
