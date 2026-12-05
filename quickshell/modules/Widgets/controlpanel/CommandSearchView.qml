@@ -318,11 +318,11 @@ ColumnLayout {
 
         const powerActions = [
             { id: "lock",      label: "Lock Screen", icon: "lock",               kw: "lockscreen security", cmd: ["bash", "-c", "\"$HOME/.config/hypr/scripts/lock.sh\""] },
-            { id: "suspend",   label: "Suspend PC",  icon: "bedtime",            kw: "sleep s3",            cmd: ["systemctl", "suspend"] },
-            { id: "hibernate", label: "Hibernate",   icon: "snooze",             kw: "s4 disk sleep",       cmd: ["systemctl", "hibernate"] },
+            { id: "suspend",   label: "Suspend PC",  icon: "bedtime",            kw: "sleep s3",            cmd: ["bash", "-c", "systemctl suspend || systemctl suspend -i"] },
+            { id: "hibernate", label: "Hibernate",   icon: "snooze",             kw: "s4 disk sleep",       cmd: ["bash", "-c", "systemctl hibernate || systemctl hibernate -i"] },
             { id: "logout",    label: "Log Out",     icon: "logout",             kw: "exit session uwsm",   cmd: ["bash", "-c", "uwsm check is-active >/dev/null 2>&1 && uwsm stop || hyprctl dispatch 'hl.dsp.exit()'"] },
-            { id: "reboot",    label: "Reboot",      icon: "restart_alt",        kw: "restart system",      cmd: ["systemctl", "reboot"] },
-            { id: "shutdown",  label: "Shutdown",    icon: "power_settings_new", kw: "poweroff halt",       cmd: ["systemctl", "poweroff"] }
+            { id: "reboot",    label: "Reboot",      icon: "restart_alt",        kw: "restart system",      cmd: ["bash", "-c", "systemctl reboot || systemctl reboot -i"] },
+            { id: "shutdown",  label: "Shutdown",    icon: "power_settings_new", kw: "poweroff halt",       cmd: ["bash", "-c", "systemctl poweroff || systemctl poweroff -i"] }
         ];
         for (let i = 0; i < powerActions.length; i++) {
             const pa = powerActions[i];

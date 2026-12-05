@@ -296,7 +296,7 @@ Item {
                 implicitHeight: Math.min(contentCol.implicitHeight + topOffset + Math.round(8 / screenScale), maxStackH + topOffset)
                 visible: activeModel.count > 0
 
-                WlrLayershell.layer: WlrLayershell.Overlay
+                WlrLayershell.layer: WlrLayer.Overlay
                 WlrLayershell.namespace: "quickshell-notifications"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 

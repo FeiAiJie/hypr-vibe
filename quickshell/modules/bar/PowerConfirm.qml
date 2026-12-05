@@ -9,15 +9,31 @@ import "../Widgets"
 Item {
     id: confirmRoot
 
-    Process { id: confirmProc; command: [] }
+    Process {
+        id: confirmProc
+        command: []
+        property string pendingLabel: ""
+        stderr: StdioCollector { id: confirmErr }
+        onExited: (code) => {
+            if (code !== 0) {
+                const msg = (confirmErr.text || "").trim() || ("Exited with code " + code);
+                notifyProc.running = false;
+                notifyProc.command = ["notify-send", "-u", "critical", (confirmProc.pendingLabel || "Power Action") + " Failed", msg];
+                notifyProc.running = true;
+            }
+        }
+    }
+    Process { id: notifyProc; command: [] }
 
     // Runs the pending power action command and dismisses the modal.
     function execPending() {
         if (!root.powerConfirmPending) return
         const cmd = root.powerConfirmPending.cmd
+        const label = root.powerConfirmPending.label || "Power Action"
         root.powerConfirmOpen    = false
         root.powerConfirmPending = null
         confirmProc.running = false
+        confirmProc.pendingLabel = label
         confirmProc.command = cmd
         confirmProc.running = true
     }
@@ -34,7 +50,7 @@ Item {
 
             visible: root.powerConfirmOpen && root.isHyprland
             anchors { left: true; right: true; top: true; bottom: true }
-            WlrLayershell.layer: WlrLayershell.Overlay
+            WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "quickshell-powerdim"
             WlrLayershell.keyboardFocus: isPrimary ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
@@ -81,6 +97,12 @@ Item {
                 opacity: 0
                 NumberAnimation { id: scaleAnim; target: card; property: "scale";   to: 1.0; duration: 280; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
                 NumberAnimation { id: opacAnim;  target: card; property: "opacity"; to: 1.0; duration: 180 }
+
+                // Swallows clicks on the card so dimScrim underneath does not dismiss it.
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: (event) => event.accepted = true
+                }
 
                 GlassSheen {
                     highlight: root.vibe ? root.vibe.sheenHighlight : Qt.rgba(1, 1, 1, 0.10)

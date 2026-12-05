@@ -26,11 +26,11 @@ ColumnLayout {
 
     readonly property var actions: [
         { icon: "lock",               label: "Lock",      danger: false, cmd: ["bash", "-c", "\"$HOME/.config/hypr/scripts/lock.sh\""] },
-        { icon: "bedtime",            label: "Suspend",   danger: false, cmd: ["systemctl", "suspend"]                    },
-        { icon: "snooze",             label: "Hibernate", danger: false, cmd: ["systemctl", "hibernate"]                  },
+        { icon: "bedtime",            label: "Suspend",   danger: false, cmd: ["bash", "-c", "systemctl suspend || systemctl suspend -i"] },
+        { icon: "snooze",             label: "Hibernate", danger: false, cmd: ["bash", "-c", "systemctl hibernate || systemctl hibernate -i"] },
         { icon: "logout",             label: "Log Out",   danger: false, cmd: ["bash", "-c", "uwsm check is-active >/dev/null 2>&1 && uwsm stop || hyprctl dispatch 'hl.dsp.exit()'"] },
-        { icon: "restart_alt",        label: "Reboot",    danger: true,  cmd: ["systemctl", "reboot"]                     },
-        { icon: "power_settings_new", label: "Shutdown",  danger: true,  cmd: ["systemctl", "poweroff"]                   }
+        { icon: "restart_alt",        label: "Reboot",    danger: true,  cmd: ["bash", "-c", "systemctl reboot || systemctl reboot -i"] },
+        { icon: "power_settings_new", label: "Shutdown",  danger: true,  cmd: ["bash", "-c", "systemctl poweroff || systemctl poweroff -i"] }
     ]
 
     onIsActiveMenuChanged: {

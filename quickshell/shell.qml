@@ -1191,7 +1191,7 @@ ShellRoot {
                     implicitHeight: vertical ? -1 : outerThickness
                     implicitWidth: vertical ? outerThickness : -1
                     color: "transparent"
-                    WlrLayershell.layer: WlrLayershell.Top
+                    WlrLayershell.layer: WlrLayer.Top
                     WlrLayershell.namespace: "quickshell-bar"
                     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 

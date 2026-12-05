@@ -40,11 +40,11 @@ Item {
                 Repeater {
                     model: [
                         { icon: "lock",               label: "Lock",      cmd: ["bash", "-c", "\"$HOME/.config/hypr/scripts/lock.sh\""] },
-                        { icon: "bedtime",            label: "Suspend",   cmd: ["systemctl", "suspend"]                    },
-                        { icon: "snooze",             label: "Hibernate", cmd: ["systemctl", "hibernate"]                  },
-                        { icon: "logout",             label: "Log Out",   cmd: ["uwsm", "stop"]                            },
-                        { icon: "restart_alt",        label: "Reboot",    cmd: ["systemctl", "reboot"]                     },
-                        { icon: "power_settings_new", label: "Shutdown",  cmd: ["systemctl", "poweroff"]                   }
+                        { icon: "bedtime",            label: "Suspend",   cmd: ["bash", "-c", "systemctl suspend || systemctl suspend -i"] },
+                        { icon: "snooze",             label: "Hibernate", cmd: ["bash", "-c", "systemctl hibernate || systemctl hibernate -i"] },
+                        { icon: "logout",             label: "Log Out",   cmd: ["bash", "-c", "uwsm check is-active >/dev/null 2>&1 && uwsm stop || hyprctl dispatch 'hl.dsp.exit()'"] },
+                        { icon: "restart_alt",        label: "Reboot",    cmd: ["bash", "-c", "systemctl reboot || systemctl reboot -i"] },
+                        { icon: "power_settings_new", label: "Shutdown",  cmd: ["bash", "-c", "systemctl poweroff || systemctl poweroff -i"] }
                     ]
 
                     delegate: Rectangle {
