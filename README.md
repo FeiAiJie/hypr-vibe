@@ -146,7 +146,13 @@ systemctl --user enable --now workspace-wheel-gamepad.service
 
 ## Companion Projects
 
-- **Echo Show 5 Desktop Panel**: The dedicated Echo Show 5 kiosk/panel integration (Hermes/Moonlight headless display + Star Rain screensaver) requires substantial standalone device setup and will be published in a separate companion repository *(link coming soon)*.
+- **[echo-show-panel](https://github.com/FeiAiJie/echo-show-panel)**: Dedicated 1st Gen Amazon Echo Show 5 (`960×480`) touch companion panel running over an isolated Hermes-KMS + Weston kiosk session with live Vibe/Matugen theme sync, Apps/Games launchers, MPRIS/Cava media controls, embedded YouTube, PipeWire speaker routing, and Star-Rain clock screensaver.
+
+---
+
+## Development Note
+
+This project was developed with AI assistance for architecture, coding, refactoring, and debugging, with all features tested and verified live on hardware.
 
 ---
 
