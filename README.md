@@ -8,27 +8,41 @@ On each weather/time transition — or whenever you switch to a Material 3 wallp
 
 ## Screenshots
 
-### Clean Desktop & Workspace Selector Wheel
+<p align="center">
+  <img src="assets/screenshots/showcase.webp" alt="hypr-vibe Desktop, Workspace Wheel, and Control Panel Carousel" width="100%" />
+</p>
+
+<details>
+<summary>Browse all 9 individual screenshots</summary>
+
+#### Clean Desktop & Top Islands Bar
 ![Desktop with Top Islands Bar](assets/screenshots/desktop.webp)
+
+#### Workspace Selector Wheel
 ![Workspace Selector Wheel](assets/screenshots/workspace-wheel.webp)
 
-### Control Panel Menus
+#### Control Panel — Appearance & Style
+![Control Panel Appearance](assets/screenshots/controlpanel-appearance.webp)
 
-| Appearance & Style | Inline Fuzzy Command Search (`SUPER + P`) |
-|---|---|
-| ![Control Panel Appearance](assets/screenshots/controlpanel-appearance.webp) | ![Control Panel Command Search](assets/screenshots/controlpanel-search.webp) |
+#### Control Panel — Inline Fuzzy Command Search (`SUPER + P`)
+![Control Panel Command Search](assets/screenshots/controlpanel-search.webp)
 
-| App Drawer | System Usage & Top Processes |
-|---|---|
-| ![Control Panel App Drawer](assets/screenshots/controlpanel-appdrawer.webp) | ![Control Panel Usage](assets/screenshots/controlpanel-usage.webp) |
+#### Control Panel — App Drawer
+![Control Panel App Drawer](assets/screenshots/controlpanel-appdrawer.webp)
 
-| Audio Devices, EQ & Echo Show Speaker | Live Keybinds Cheatsheet (`SUPER + /`) |
-|---|---|
-| ![Control Panel Audio](assets/screenshots/controlpanel-audio.webp) | ![Control Panel Keybinds](assets/screenshots/controlpanel-keybinds.webp) |
+#### Control Panel — System Usage & Top Processes
+![Control Panel Usage](assets/screenshots/controlpanel-usage.webp)
 
-| Power Profile & Session Actions | |
-|---|---|
-| ![Control Panel Power](assets/screenshots/controlpanel-power.webp) | |
+#### Control Panel — Audio Devices, EQ & Echo Show Speaker
+![Control Panel Audio](assets/screenshots/controlpanel-audio.webp)
+
+#### Control Panel — Live Keybinds Cheatsheet (`SUPER + /`)
+![Control Panel Keybinds](assets/screenshots/controlpanel-keybinds.webp)
+
+#### Control Panel — Power Profile & Session Actions
+![Control Panel Power](assets/screenshots/controlpanel-power.webp)
+
+</details>
 
 ---
 

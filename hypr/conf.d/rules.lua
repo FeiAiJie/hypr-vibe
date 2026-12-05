@@ -58,6 +58,7 @@ hl.layer_rule({ match = { namespace = "quickshell-.*" }, no_anim = true, blur = 
 hl.layer_rule({ match = { namespace = "quickshell-wallpaper" }, no_anim = true, blur = false })
 hl.layer_rule({ match = { namespace = "quickshell-precipitation" }, no_anim = true, blur = false })
 hl.layer_rule({ match = { namespace = "quickshell-controlpanel" }, no_anim = true, blur = false })
+hl.layer_rule({ match = { namespace = "quickshell-workspacewheel" }, no_anim = true, blur = false })
 
 -- Keeps Kitty readable unfocused and prevents stale fullscreen state.
 hl.window_rule({
