@@ -23,7 +23,10 @@ ColumnLayout {
         const id = parseInt(wsId, 10);
         if (!isFinite(id) || id < 1) return;
         dispatchProc.running = false;
-        dispatchProc.command = ["hyprctl", "dispatch", "workspace", String(id)];
+        dispatchProc.command = [
+            "bash", "-c",
+            "hyprctl dispatch 'hl.dsp.focus({workspace = " + id + "})' 2>/dev/null | grep -qx ok || hyprctl dispatch workspace " + id
+        ];
         dispatchProc.running = true;
     }
 
@@ -31,7 +34,10 @@ ColumnLayout {
         const id = parseInt(wsId, 10);
         if (!isFinite(id) || id < 1) return;
         dispatchProc.running = false;
-        dispatchProc.command = ["hyprctl", "dispatch", "movetoworkspacesilent", String(id)];
+        dispatchProc.command = [
+            "bash", "-c",
+            "hyprctl dispatch 'hl.dsp.window.move({workspace = " + id + ", follow = false})' 2>/dev/null | grep -qx ok || hyprctl dispatch movetoworkspacesilent " + id
+        ];
         dispatchProc.running = true;
     }
 
