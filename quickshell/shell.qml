@@ -692,6 +692,10 @@ ShellRoot {
 
     // Opens ControlPanel directly to a named section (and optional appearance sub-tab).
     function openControlPanelSection(targetScreen, sectionId, subTab) {
+        if (!subTab && (sectionId === "theme" || sectionId === "wallpaper" || sectionId === "display")) {
+            subTab = sectionId;
+            sectionId = "appearance";
+        }
         const instances = controlPanelVariants.instances;
         let alreadyOnSection = false;
         for (let i = 0; i < instances.length; i++) {

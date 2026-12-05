@@ -9,20 +9,35 @@ On each weather/time transition — or whenever you switch to a Material 3 wallp
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/showcase.webp" alt="hypr-vibe Desktop, Workspace Wheel, and Control Panel Carousel" width="100%" />
+  <img src="assets/screenshots/showcase.webp" alt="hypr-vibe Weather Shaders, Matugen Theming, Workspace Wheel, and Control Panel Carousel" width="100%" />
 </p>
 
 <details>
-<summary>Browse all 9 individual screenshots</summary>
+<summary>Browse all 14 individual screenshots</summary>
 
 #### Clean Desktop & Top Islands Bar
 ![Desktop with Top Islands Bar](assets/screenshots/desktop.webp)
 
+#### Weather System — Snow & Drift Shader Overlay
+![Weather Snow Shader Overlay](assets/screenshots/weather-snow.webp)
+
+#### Weather System — Rain & Condensation Shader Overlay
+![Weather Rain Shader Overlay](assets/screenshots/weather-rain.webp)
+
 #### Workspace Selector Wheel
 ![Workspace Selector Wheel](assets/screenshots/workspace-wheel.webp)
 
+#### Matugen & Vibe Engine — Live Theme Switcher
+![Control Panel Theme & Matugen](assets/screenshots/controlpanel-theme.webp)
+
+#### Weather & Time Wallpaper Categories Gallery
+![Control Panel Wallpapers](assets/screenshots/controlpanel-wallpaper.webp)
+
 #### Control Panel — Appearance & Style
 ![Control Panel Appearance](assets/screenshots/controlpanel-appearance.webp)
+
+#### Control Panel — Multi-Display Settings
+![Control Panel Displays](assets/screenshots/controlpanel-display.webp)
 
 #### Control Panel — Inline Fuzzy Command Search (`SUPER + P`)
 ![Control Panel Command Search](assets/screenshots/controlpanel-search.webp)
