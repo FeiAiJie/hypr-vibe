@@ -211,6 +211,12 @@ systemctl --user enable --now workspace-wheel-gamepad.service
 
 ---
 
+## Feedback & Contributions
+
+Recommendations, ideas, and feedback are always welcome! If you install `hypr-vibe` and run into a bug, hit an edge case on your hardware, or have a feature request, please don't hesitate to [open an issue](https://github.com/FeiAiJie/hypr-vibe/issues).
+
+---
+
 ## Development Note
 
 This project was developed with AI assistance for architecture, coding, refactoring, and debugging, with all features tested and verified live on hardware.
