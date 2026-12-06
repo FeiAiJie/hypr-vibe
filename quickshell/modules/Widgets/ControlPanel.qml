@@ -58,6 +58,61 @@ PanelWindow {
     readonly property string togglesPath: Quickshell.env("HOME") + "/.cache/vibe_rgb_toggles.json"
     readonly property string overridePath: Quickshell.env("HOME") + "/.cache/vibe_manual_override"
     readonly property string gamescopeEnvPath: Quickshell.env("HOME") + "/.cache/display-gamescope.env"
+    readonly property string sizeStatePath: Quickshell.env("HOME") + "/.cache/controlpanel_size.json"
+
+    // ── Resizable window state (persisted to ~/.cache/controlpanel_size.json) ─
+    readonly property int defaultBoxWidth: 820
+    readonly property int defaultBoxHeight: 600
+    property real customBoxWidth: 0
+    property real customBoxHeight: 0
+    readonly property int minBoxWidth: Math.round(660 / screenScale)
+    readonly property int minBoxHeight: Math.round(480 / screenScale)
+    readonly property int maxBoxWidth: Math.max(minBoxWidth, (panelWindow.width > 0 ? panelWindow.width : (panelWindow.screen ? panelWindow.screen.width : 1920)) - Math.round(24 / screenScale))
+    readonly property int maxBoxHeight: Math.max(minBoxHeight, (panelWindow.height > 0 ? panelWindow.height : (panelWindow.screen ? panelWindow.screen.height : 1080)) - Math.round(24 / screenScale))
+
+    property string notifStatusMessage: ""
+    Timer {
+        id: notifStatusTimer
+        interval: 4000
+        onTriggered: panelWindow.notifStatusMessage = ""
+    }
+    function showNotifStatus(msg) {
+        panelWindow.notifStatusMessage = String(msg || "");
+        notifStatusTimer.restart();
+    }
+
+    function saveBoxSize() {
+        const w = Math.round(panelBox.width * panelWindow.screenScale);
+        const h = Math.round(panelBox.height * panelWindow.screenScale);
+        sizeStateFile.setText(JSON.stringify({ width: w, height: h }, null, 2));
+    }
+
+    function applyResize(dx, dy, edgeLeft, edgeRight, edgeTop, edgeBottom) {
+        const sc = panelWindow.screenScale > 0 ? panelWindow.screenScale : 1.0;
+        const oldW = panelBox.width;
+        const oldH = panelBox.height;
+        let newW = oldW;
+        let newH = oldH;
+        if (edgeRight) newW = oldW + dx;
+        if (edgeLeft)  newW = oldW - dx;
+        if (edgeBottom) newH = oldH + dy;
+        if (edgeTop)    newH = oldH - dy;
+        newW = Math.max(panelWindow.minBoxWidth, Math.min(panelWindow.maxBoxWidth, Math.round(newW)));
+        newH = Math.max(panelWindow.minBoxHeight, Math.min(panelWindow.maxBoxHeight, Math.round(newH)));
+        panelWindow._userDragged = true;
+        if (edgeLeft) {
+            panelBox.x = Math.max(0, Math.min(panelWindow.width - newW, panelBox.x + (oldW - newW)));
+        } else if (panelBox.x + newW > panelWindow.width) {
+            panelBox.x = Math.max(0, panelWindow.width - newW);
+        }
+        if (edgeTop) {
+            panelBox.y = Math.max(0, Math.min(panelWindow.height - newH, panelBox.y + (oldH - newH)));
+        } else if (panelBox.y + newH > panelWindow.height) {
+            panelBox.y = Math.max(0, panelWindow.height - newH);
+        }
+        panelWindow.customBoxWidth = newW * sc;
+        panelWindow.customBoxHeight = newH * sc;
+    }
 
     // ── Staged draft state (committed on Accept, discarded on Close / X) ────
     property bool   _origSharpCorners: false
@@ -407,7 +462,7 @@ PanelWindow {
                 gamingMonitorApplyProc.running = true;
             }
         }
-        // 7. Time format (12h/24h)
+        // 7. Time format (12h/24h synced with Echo Show)
         if (root.timeSettings && panelWindow.draftUse24Hour !== panelWindow._origUse24Hour) {
             root.timeSettings.setUse24Hour(panelWindow.draftUse24Hour);
         }
@@ -561,6 +616,25 @@ PanelWindow {
             }
         }
     }
+    FileView {
+        id: sizeStateFile
+        path: panelWindow.sizeStatePath
+        atomicWrites: true
+        preload: true
+        blockLoading: false
+        printErrors: false
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(sizeStateFile.text() || "{}");
+                if (parsed && typeof parsed.width === "number" && parsed.width >= 660 && parsed.width <= 3200) {
+                    panelWindow.customBoxWidth = parsed.width;
+                }
+                if (parsed && typeof parsed.height === "number" && parsed.height >= 480 && parsed.height <= 2000) {
+                    panelWindow.customBoxHeight = parsed.height;
+                }
+            } catch (e) {}
+        }
+    }
     Process { id: overrideRemoveProc; command: ["rm", "-f", panelWindow.overridePath] }
     Process { id: mediaServiceCtl }
     Process { id: wallpaperApplyProc; command: [] }
@@ -608,11 +682,12 @@ PanelWindow {
         },
         { id: "audio", label: "Audio", subtitle: "Volume, devices, EQ & lockscreen audio", icon: "volume_up" },
         { id: "connections", label: "Connections", subtitle: "Wi-Fi, Ethernet, Bluetooth & VPN", icon: "wifi" },
-        { id: "notifications", label: "Notifications", subtitle: "History & Do Not Disturb", icon: "notifications" },
+        { id: "notifications", label: "Notifications", subtitle: "History, filters & Do Not Disturb", icon: "notifications" },
         { id: "clipboard", label: "Clipboard", subtitle: "Search & paste cliphist history", icon: "content_paste" },
         { id: "ime", label: "Language (IME)", subtitle: "Switch English, Japanese & Chinese input", icon: "translate" },
         { id: "weather", label: "Weather", subtitle: "Current conditions & hourly forecast", icon: "partly_cloudy_day" },
         { id: "windowmanager", label: "Windows", subtitle: "Running windows & kill actions", icon: "grid_view" },
+        { id: "calendar", label: "Calendar", subtitle: "Monthly calendar, week numbers & date details", icon: "calendar_month" },
         { id: "timelocation", label: "Time & Location", subtitle: "Clock, weather units & coords", icon: "schedule" },
         { id: "keybinds", label: "Keybinds", subtitle: "Live system keybind cheatsheet", icon: "keyboard" },
         { id: "power", label: "Power", subtitle: "Power profile, session & displays", icon: "power_settings_new" }
@@ -645,12 +720,12 @@ PanelWindow {
 
     onDismissRequested: panelWindow.discardAndClose()
 
-    // Movable, center-spawning two-pane Control Center card (no background dim/blur)
+    // Movable, resizable, center-spawning two-pane Control Center card (no background dim/blur)
     Rectangle {
         id: panelBox
         visible: panelWindow.panelOpen || panelOpacAnim.running
-        width: Math.round(720 / screenScale)
-        height: Math.round(560 / screenScale)
+        width: Math.max(panelWindow.minBoxWidth, Math.min(panelWindow.maxBoxWidth, Math.round((panelWindow.customBoxWidth > 0 ? panelWindow.customBoxWidth : panelWindow.defaultBoxWidth) / screenScale)))
+        height: Math.max(panelWindow.minBoxHeight, Math.min(panelWindow.maxBoxHeight, Math.round((panelWindow.customBoxHeight > 0 ? panelWindow.customBoxHeight : panelWindow.defaultBoxHeight) / screenScale)))
         x: Math.max(0, Math.round((panelWindow.width - width) / 2))
         y: Math.max(0, Math.round((panelWindow.height - height) / 2))
         color: root.vibe ? root.vibe.surfaceMenu : Qt.rgba(0.10, 0.11, 0.16, 0.96)
@@ -695,7 +770,7 @@ PanelWindow {
         // Flush top-right corner close (X) button
         Rectangle {
             id: cornerCloseBtn
-            z: 20
+            z: 35
             anchors {
                 top: parent.top
                 right: parent.right
@@ -1184,10 +1259,26 @@ PanelWindow {
                         }
                     }
 
+                    // Pinned-header Notifications section (DND + category tabs fixed above internal scroll list).
+                    Loader {
+                        id: notificationsLoader
+                        active: panelWindow.panelOpen && !panelWindow.showingSearch && panelWindow.activeSection === "notifications"
+                        visible: active
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.leftMargin: Math.round(18 / panelWindow.screenScale)
+                        Layout.rightMargin: Math.round(14 / panelWindow.screenScale)
+                        Layout.bottomMargin: Math.round(8 / panelWindow.screenScale)
+                        sourceComponent: NotificationsMenu {
+                            panel: panelWindow
+                            screenScale: panelWindow.screenScale
+                        }
+                    }
+
                     // Scrollable lazily-instantiated active section content (zero idle memory/CPU when closed)
                     ScrollView {
                         id: contentScroll
-                        visible: !panelWindow.showingSearch
+                        visible: !panelWindow.showingSearch && panelWindow.activeSection !== "notifications"
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.leftMargin: Math.round(18 / panelWindow.screenScale)
@@ -1275,16 +1366,6 @@ PanelWindow {
                             }
 
                             Loader {
-                                active: panelWindow.panelOpen && panelWindow.activeSection === "notifications"
-                                visible: active
-                                Layout.fillWidth: true
-                                sourceComponent: NotificationsMenu {
-                                    panel: panelWindow
-                                    screenScale: panelWindow.screenScale
-                                }
-                            }
-
-                            Loader {
                                 active: panelWindow.panelOpen && panelWindow.activeSection === "clipboard"
                                 visible: active
                                 Layout.fillWidth: true
@@ -1319,6 +1400,16 @@ PanelWindow {
                                 visible: active
                                 Layout.fillWidth: true
                                 sourceComponent: WindowManagerMenu {
+                                    panel: panelWindow
+                                    screenScale: panelWindow.screenScale
+                                }
+                            }
+
+                            Loader {
+                                active: panelWindow.panelOpen && panelWindow.activeSection === "calendar"
+                                visible: active
+                                Layout.fillWidth: true
+                                sourceComponent: CalendarMenu {
                                     panel: panelWindow
                                     screenScale: panelWindow.screenScale
                                 }
@@ -1376,7 +1467,17 @@ PanelWindow {
                             spacing: Math.round(10 / panelWindow.screenScale)
 
                             Text {
-                                visible: panelWindow.hasPendingChanges
+                                visible: panelWindow.notifStatusMessage !== ""
+                                text: panelWindow.notifStatusMessage
+                                font.pixelSize: Math.round(10 / panelWindow.screenScale)
+                                font.family: root.vibe ? root.vibe.fontFamily : "JetBrainsMono Nerd Font Mono"
+                                color: root.vibe ? root.vibe.accent : "#8EA6FF"
+                                elide: Text.ElideRight
+                                Layout.maximumWidth: Math.round(220 / panelWindow.screenScale)
+                            }
+
+                            Text {
+                                visible: panelWindow.notifStatusMessage === "" && panelWindow.hasPendingChanges
                                 text: "Unsaved changes"
                                 font.pixelSize: Math.round(10 / panelWindow.screenScale)
                                 font.family: root.vibe ? root.vibe.fontFamily : "JetBrainsMono Nerd Font Mono"
@@ -1384,6 +1485,77 @@ PanelWindow {
                             }
 
                             Item { Layout.fillWidth: true }
+
+                            // Contextual Notifications actions: [Export to Log] [Clear All]
+                            Rectangle {
+                                id: exportLogBtn
+                                visible: !panelWindow.showingSearch && panelWindow.activeSection === "notifications"
+                                readonly property bool canExport: !!(notificationsLoader.item && notificationsLoader.item.filteredHistory && notificationsLoader.item.filteredHistory.length > 0)
+                                Layout.preferredHeight: Math.round(32 / panelWindow.screenScale)
+                                Layout.preferredWidth: exportLogLbl.implicitWidth + Math.round(22 / panelWindow.screenScale)
+                                radius: root.sharpCorners ? 0 : Math.round(9 / panelWindow.screenScale)
+                                opacity: canExport ? 1.0 : 0.45
+                                color: (canExport && exportLogHov.hovered)
+                                    ? (root.vibe ? Qt.rgba(root.vibe.accent.r, root.vibe.accent.g, root.vibe.accent.b, 0.24) : Qt.rgba(0.55, 0.65, 1.0, 0.24))
+                                    : Qt.rgba(1, 1, 1, 0.07)
+                                border.width: 1
+                                border.color: (canExport && exportLogHov.hovered)
+                                    ? (root.vibe ? root.vibe.accent : "#8EA6FF")
+                                    : Qt.rgba(1, 1, 1, 0.10)
+                                Behavior on color { ColorAnimation { duration: 120 } }
+
+                                Text {
+                                    id: exportLogLbl
+                                    anchors.centerIn: parent
+                                    text: "Export to Log"
+                                    font.pixelSize: Math.round(11 / panelWindow.screenScale)
+                                    font.weight: Font.Medium
+                                    font.family: root.vibe ? root.vibe.fontHeading : "Manrope"
+                                    color: (exportLogBtn.canExport && exportLogHov.hovered)
+                                        ? (root.vibe ? root.vibe.accent : "#8EA6FF")
+                                        : (root.vibe ? root.vibe.text : "#F5F3F7")
+                                }
+                                HoverHandler { id: exportLogHov; cursorShape: exportLogBtn.canExport ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                TapHandler {
+                                    enabled: exportLogBtn.canExport
+                                    onTapped: if (notificationsLoader.item) notificationsLoader.item.exportToLog()
+                                }
+                            }
+
+                            Rectangle {
+                                id: clearAllNotifsBtn
+                                visible: !panelWindow.showingSearch && panelWindow.activeSection === "notifications"
+                                readonly property bool canClear: !!(root.notifPopups && root.notifPopups.history && root.notifPopups.history.length > 0)
+                                Layout.preferredHeight: Math.round(32 / panelWindow.screenScale)
+                                Layout.preferredWidth: clearAllNotifsLbl.implicitWidth + Math.round(22 / panelWindow.screenScale)
+                                radius: root.sharpCorners ? 0 : Math.round(9 / panelWindow.screenScale)
+                                opacity: canClear ? 1.0 : 0.45
+                                color: (canClear && clearNotifsHov.hovered)
+                                    ? Qt.rgba(0.95, 0.35, 0.45, 0.25)
+                                    : Qt.rgba(1, 1, 1, 0.07)
+                                border.width: 1
+                                border.color: (canClear && clearNotifsHov.hovered)
+                                    ? Qt.rgba(0.95, 0.35, 0.45, 0.55)
+                                    : Qt.rgba(1, 1, 1, 0.10)
+                                Behavior on color { ColorAnimation { duration: 120 } }
+
+                                Text {
+                                    id: clearAllNotifsLbl
+                                    anchors.centerIn: parent
+                                    text: "Clear All"
+                                    font.pixelSize: Math.round(11 / panelWindow.screenScale)
+                                    font.weight: Font.Medium
+                                    font.family: root.vibe ? root.vibe.fontHeading : "Manrope"
+                                    color: (clearAllNotifsBtn.canClear && clearNotifsHov.hovered)
+                                        ? (root.vibe ? root.vibe.danger : "#f38ba8")
+                                        : (root.vibe ? root.vibe.text : "#F5F3F7")
+                                }
+                                HoverHandler { id: clearNotifsHov; cursorShape: clearAllNotifsBtn.canClear ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                TapHandler {
+                                    enabled: clearAllNotifsBtn.canClear
+                                    onTapped: if (root.notifPopups) root.notifPopups.clearHistory()
+                                }
+                            }
 
                             // Accept (Apply staged changes)
                             Rectangle {
@@ -1438,6 +1610,172 @@ PanelWindow {
                     }
                 }
             }
+        }
+
+        // ── 8-way edge & corner resize handles ──────────────────────────────
+        readonly property int _edgeHit: Math.max(5, Math.round(6 / panelWindow.screenScale))
+        readonly property int _cornerHit: Math.max(12, Math.round(14 / panelWindow.screenScale))
+
+        // Right edge
+        MouseArea {
+            z: 25
+            anchors { top: parent.top; bottom: parent.bottom; right: parent.right; topMargin: panelBox._cornerHit; bottomMargin: panelBox._cornerHit }
+            width: panelBox._edgeHit
+            cursorShape: Qt.SizeHorCursor
+            property real lastGX: 0
+            onPressed: (m) => { lastGX = mapToItem(panelWindow.contentItem, m.x, m.y).x; }
+            onPositionChanged: (m) => {
+                if (!pressed) return;
+                const gx = mapToItem(panelWindow.contentItem, m.x, m.y).x;
+                panelWindow.applyResize(gx - lastGX, 0, false, true, false, false);
+                lastGX = gx;
+            }
+            onReleased: panelWindow.saveBoxSize()
+        }
+        // Left edge
+        MouseArea {
+            z: 25
+            anchors { top: parent.top; bottom: parent.bottom; left: parent.left; topMargin: panelBox._cornerHit; bottomMargin: panelBox._cornerHit }
+            width: panelBox._edgeHit
+            cursorShape: Qt.SizeHorCursor
+            property real lastGX: 0
+            onPressed: (m) => { lastGX = mapToItem(panelWindow.contentItem, m.x, m.y).x; }
+            onPositionChanged: (m) => {
+                if (!pressed) return;
+                const gx = mapToItem(panelWindow.contentItem, m.x, m.y).x;
+                panelWindow.applyResize(gx - lastGX, 0, true, false, false, false);
+                lastGX = gx;
+            }
+            onReleased: panelWindow.saveBoxSize()
+        }
+        // Bottom edge
+        MouseArea {
+            z: 25
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: panelBox._cornerHit; rightMargin: panelBox._cornerHit }
+            height: panelBox._edgeHit
+            cursorShape: Qt.SizeVerCursor
+            property real lastGY: 0
+            onPressed: (m) => { lastGY = mapToItem(panelWindow.contentItem, m.x, m.y).y; }
+            onPositionChanged: (m) => {
+                if (!pressed) return;
+                const gy = mapToItem(panelWindow.contentItem, m.x, m.y).y;
+                panelWindow.applyResize(0, gy - lastGY, false, false, false, true);
+                lastGY = gy;
+            }
+            onReleased: panelWindow.saveBoxSize()
+        }
+        // Top edge
+        MouseArea {
+            z: 25
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: panelBox._cornerHit; rightMargin: panelBox._cornerHit }
+            height: panelBox._edgeHit
+            cursorShape: Qt.SizeVerCursor
+            property real lastGY: 0
+            onPressed: (m) => { lastGY = mapToItem(panelWindow.contentItem, m.x, m.y).y; }
+            onPositionChanged: (m) => {
+                if (!pressed) return;
+                const gy = mapToItem(panelWindow.contentItem, m.x, m.y).y;
+                panelWindow.applyResize(0, gy - lastGY, false, false, true, false);
+                lastGY = gy;
+            }
+            onReleased: panelWindow.saveBoxSize()
+        }
+        // Bottom-right corner + subtle visual resize grip
+        MouseArea {
+            id: brResize
+            z: 30
+            anchors { right: parent.right; bottom: parent.bottom }
+            width: panelBox._cornerHit
+            height: panelBox._cornerHit
+            hoverEnabled: true
+            cursorShape: Qt.SizeFDiagCursor
+            property real lastGX: 0
+            property real lastGY: 0
+            onPressed: (m) => {
+                const pt = mapToItem(panelWindow.contentItem, m.x, m.y);
+                lastGX = pt.x; lastGY = pt.y;
+            }
+            onPositionChanged: (m) => {
+                if (!pressed) return;
+                const pt = mapToItem(panelWindow.contentItem, m.x, m.y);
+                panelWindow.applyResize(pt.x - lastGX, pt.y - lastGY, false, true, false, true);
+                lastGX = pt.x; lastGY = pt.y;
+            }
+            onReleased: panelWindow.saveBoxSize()
+
+            Icon {
+                anchors { right: parent.right; bottom: parent.bottom; rightMargin: 2; bottomMargin: 1 }
+                icon: "drag_handle"
+                rotation: -45
+                font.pixelSize: Math.round(11 / panelWindow.screenScale)
+                color: brResize.containsMouse || brResize.pressed
+                    ? (root.vibe ? root.vibe.accent : "#8EA6FF")
+                    : (root.vibe ? root.vibe.textMuted : "#9E9DB3")
+                opacity: brResize.containsMouse || brResize.pressed ? 0.9 : 0.4
+            }
+        }
+        // Bottom-left corner
+        MouseArea {
+            z: 30
+            anchors { left: parent.left; bottom: parent.bottom }
+            width: panelBox._cornerHit
+            height: panelBox._cornerHit
+            cursorShape: Qt.SizeBDiagCursor
+            property real lastGX: 0
+            property real lastGY: 0
+            onPressed: (m) => {
+                const pt = mapToItem(panelWindow.contentItem, m.x, m.y);
+                lastGX = pt.x; lastGY = pt.y;
+            }
+            onPositionChanged: (m) => {
+                if (!pressed) return;
+                const pt = mapToItem(panelWindow.contentItem, m.x, m.y);
+                panelWindow.applyResize(pt.x - lastGX, pt.y - lastGY, true, false, false, true);
+                lastGX = pt.x; lastGY = pt.y;
+            }
+            onReleased: panelWindow.saveBoxSize()
+        }
+        // Top-left corner
+        MouseArea {
+            z: 30
+            anchors { left: parent.left; top: parent.top }
+            width: panelBox._cornerHit
+            height: panelBox._cornerHit
+            cursorShape: Qt.SizeFDiagCursor
+            property real lastGX: 0
+            property real lastGY: 0
+            onPressed: (m) => {
+                const pt = mapToItem(panelWindow.contentItem, m.x, m.y);
+                lastGX = pt.x; lastGY = pt.y;
+            }
+            onPositionChanged: (m) => {
+                if (!pressed) return;
+                const pt = mapToItem(panelWindow.contentItem, m.x, m.y);
+                panelWindow.applyResize(pt.x - lastGX, pt.y - lastGY, true, false, true, false);
+                lastGX = pt.x; lastGY = pt.y;
+            }
+            onReleased: panelWindow.saveBoxSize()
+        }
+        // Top-right corner (under cornerCloseBtn z:35 so close button wins)
+        MouseArea {
+            z: 30
+            anchors { right: parent.right; top: parent.top }
+            width: panelBox._edgeHit
+            height: panelBox._edgeHit
+            cursorShape: Qt.SizeBDiagCursor
+            property real lastGX: 0
+            property real lastGY: 0
+            onPressed: (m) => {
+                const pt = mapToItem(panelWindow.contentItem, m.x, m.y);
+                lastGX = pt.x; lastGY = pt.y;
+            }
+            onPositionChanged: (m) => {
+                if (!pressed) return;
+                const pt = mapToItem(panelWindow.contentItem, m.x, m.y);
+                panelWindow.applyResize(pt.x - lastGX, pt.y - lastGY, false, true, true, false);
+                lastGX = pt.x; lastGY = pt.y;
+            }
+            onReleased: panelWindow.saveBoxSize()
         }
     }
 }

@@ -103,6 +103,7 @@ cp -r "$REPO_DIR/quickshell/docs" "$QS_DEST/"
 cp "$REPO_DIR/quickshell/shell.qml" "$QS_DEST/shell.qml"
 cp "$REPO_DIR/quickshell/lockscreen.qml" "$QS_DEST/lockscreen.qml"
 cp "$REPO_DIR/quickshell/presets.json.example" "$QS_DEST/presets.json.example"
+cp "$REPO_DIR/quickshell/notification_filters.json.example" "$QS_DEST/notification_filters.json.example"
 for f in "$REPO_DIR/quickshell/scripts/"*; do
     [[ -f "$f" ]] || continue
     install -m 0755 "$f" "$QS_DEST/scripts/$(basename "$f")"

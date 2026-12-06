@@ -1,0 +1,58 @@
+{
+  "systemd": {
+    "keywords": [
+      "systemd",
+      "systemd-error-notify",
+      "vibe-",
+      "ricectl",
+      "polkit",
+      "networkmanager",
+      "hyprland",
+      "hypridle",
+      "quickshell",
+      "kernel",
+      "udev",
+      "bluetooth",
+      "pipewire",
+      "wireplumber",
+      "power",
+      "journal",
+      "unit failed"
+    ],
+    "exemptions": []
+  },
+  "discord": {
+    "keywords": [
+      "discord",
+      "vesktop",
+      "equibop",
+      "armcord",
+      "webcord",
+      "dorion",
+      "legcord"
+    ],
+    "exemptions": []
+  },
+  "ai": {
+    "keywords": [
+      "antigravity",
+      "claude",
+      "ollama",
+      "gemini",
+      "codex",
+      "cursor",
+      "chatgpt",
+      "openai",
+      "anthropic",
+      "copilot",
+      "open-webui",
+      "llm",
+      "agy"
+    ],
+    "exemptions": []
+  },
+  "app": {
+    "keywords": [],
+    "exemptions": []
+  }
+}

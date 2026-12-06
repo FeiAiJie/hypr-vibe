@@ -77,7 +77,7 @@ Rectangle {
             return;
         }
         if (pluginId === "omarchy.clock") {
-            root.openControlPanelSection(barRoot.screen, "timelocation");
+            root.openControlPanelSection(barRoot.screen, "calendar");
             return;
         }
         root.toggleControlPanelFor(barRoot.screen);
