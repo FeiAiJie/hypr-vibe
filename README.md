@@ -94,7 +94,7 @@ This rice is designed around Hyprland.
 - **Core Utilities**: `jq`, `python`, `curl`, `pipewire`, `pipewire-pulse`, `wireplumber`, `playerctl`, `cliphist`, `wl-clipboard`, `libnotify`, `zenity`, `kitty`
 - **Material 3 Theming**: [`matugen`](DESIGN.md#dual-theming-ambient-weather--material-3-matugen-theme), `ffmpeg` (for GIF/MP4 wallpaper frame extraction)
 
-Any deviations will manual setup. This rice is meant to be lean and extensible with as little dependencies as possible.
+Any deviations will require manual setup. This rice is meant to be lean and extensible with as little dependencies as possible.
 
 ### System Fonts (No Fonts Bundled)
 This repository does **not** bundle proprietary or third-party font files — it uses your system-installed fonts:
