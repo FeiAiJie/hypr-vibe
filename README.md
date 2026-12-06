@@ -102,8 +102,8 @@ This repository does **not** bundle proprietary or third-party font files — it
 - **Optional weather-mood typography** (used by `vibe-manager` when installed, with clean fallbacks): `Rubik`, `Lexend`, `Manrope`, `Karla`, `Sora`, `Space Grotesk`, `Outfit`, `Archivo`, `Bebas Neue`
 
 ### Optional Integrations
-- **Audio Visualizer / EQ**: [`cava`](DESIGN.md#6-hardware-audio--portability-engineering-lessons), [`easyeffects`](#optional-services--configuration)
-- [**RGB Hardware Sync**](#optional-services--configuration): [`openrgb`](DESIGN.md#6-hardware-audio--portability-engineering-lessons), `ckb-next`, Govee LAN-enabled lamps, [`OpenLinkHub`](DESIGN.md#6-hardware-audio--portability-engineering-lessons) (Corsair peripheral battery)
+- **Audio Visualizer / EQ**: [`cava`](DESIGN.md#audio-reactive-rgb-pipe-stall), [`easyeffects`](#optional-services--configuration)
+- [**RGB Hardware Sync**](#optional-services--configuration): [`openrgb`](DESIGN.md#openrgb-openlinkhub-protocol-drift), `ckb-next`, Govee LAN-enabled lamps, [`OpenLinkHub`](DESIGN.md#openrgb-openlinkhub-protocol-drift) (Corsair peripheral battery)
 > **Note:** This may change in the future, there is a desire to make a central peripheral and rgb management system. 
 - [**Gamepad Workspace Wheel**](#optional-services--configuration): `python-evdev`
 - [**SDDM Wallpaper Conversion**](#sddm-login-theme): `python-pillow` (falls back to raw copy if absent)
@@ -122,7 +122,7 @@ cd hypr-vibe
 [`install.sh`](install.sh) builds the [Rust workspace](DESIGN.md#shell-scripts--compiled-rust-workspace-19-crates) in release mode, installs binaries into `~/.config/hypr/scripts/` (and `get_workspace_icons` into `~/.config/quickshell/scripts/`), installs [`matugen-theme`](DESIGN.md#dual-theming-ambient-weather--material-3-matugen-theme) and [`sync-obsidian-theme`](#obsidian-live-theme-sync) to `~/.local/bin/`, copies configs without overwriting existing machine-specific files, installs [systemd user units](#optional-services--configuration), and creates the [wallpaper category folders](#2-import-your-own-media-wallpapers--avatar) under `~/Pictures/Wallpapers/`.
 
 ### 1. Generate Display & Workspace Configs
-Once inside Hyprland, [auto-detect monitors](DESIGN.md#6-hardware-audio--portability-engineering-lessons) and generate `monitors.lua`, `workspaces.lua`, and `display.json`:
+Once inside Hyprland, [auto-detect monitors](DESIGN.md#monitor-topology-portability) and generate `monitors.lua`, `workspaces.lua`, and `display.json`:
 
 ```bash
 ~/.config/hypr/scripts/setup-display-config.sh
@@ -204,7 +204,7 @@ systemctl --user enable --now workspace-wheel-gamepad.service
 ```
 
 - <a id="obsidian-live-theme-sync"></a>**Obsidian Live Theme Sync**: [`sync-obsidian-theme`](scripts/sync-obsidian-theme) automatically discovers vaults from `~/.config/obsidian/obsidian.json` (or `OBSIDIAN_VAULTS=/path/a:/path/b`), writes `.obsidian/snippets/hypr-vibe-live.css` (compatible with both core Obsidian tokens and AnuPpuccin `--ctp-custom-*`), and enables the snippet on every [Matugen/Vibe](DESIGN.md#dual-theming-ambient-weather--material-3-matugen-theme) palette change.
-- <a id="polkit-power-rule"></a>**Polkit Rule for Power Actions (Optional, Recommended without a GUI Polkit Agent)**: If ran without a GUI polkit agent and want Shutdown/Reboot/Suspend/Hibernate buttons to work reliably when [inhibitors or secondary SSH sessions](DESIGN.md#6-hardware-audio--portability-engineering-lessons) are active:
+- <a id="polkit-power-rule"></a>**Polkit Rule for Power Actions (Optional, Recommended without a GUI Polkit Agent)**: If ran without a GUI polkit agent and want Shutdown/Reboot/Suspend/Hibernate buttons to work reliably when [inhibitors or secondary SSH sessions](DESIGN.md#lua-hyprland-and-power-resilience) are active:
   ```bash
   sudo install -m 644 polkit/05-wheel-power.rules /etc/polkit-1/rules.d/05-wheel-power.rules
   ```
