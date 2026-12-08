@@ -1,0 +1,26 @@
+# ~/.nanorc — vim-like nano setup with syntax highlighting
+
+# Load all bundled syntax-highlighting definitions
+include "/usr/share/nano/*.nanorc"
+
+# Editor behavior (vim-ish conveniences)
+set linenumbers
+set tabsize 4
+set tabstospaces
+set autoindent
+set smarthome
+set constantshow
+set mouse
+set indicator
+# UI colors mapped to Kitty's live Vibe/Matugen ANSI palette (color0..color15)
+set titlecolor bold,black,blue
+set statuscolor bold,black,cyan
+set minicolor bold,black,blue
+set numbercolor cyan
+set keycolor bold,cyan
+set functioncolor green
+set selectedcolor black,magenta
+set spotlightcolor black,yellow
+set errorcolor bold,black,red
+set stripecolor grey
+set scrollercolor cyan,grey

@@ -152,6 +152,12 @@ mkdir -p "$BIN_DEST"
 install -m 0755 "$REPO_DIR/scripts/matugen-theme" "$BIN_DEST/matugen-theme"
 install -m 0755 "$REPO_DIR/scripts/sync-obsidian-theme" "$BIN_DEST/sync-obsidian-theme"
 
+# Seed nano config with syntax highlighting and Kitty ANSI palette mapping if absent.
+if [[ ! -e "$HOME/.nanorc" && ! -e "$HOME/.config/nano/nanorc" ]]; then
+    cp "$REPO_DIR/nano/nanorc" "$HOME/.nanorc"
+    echo "    Seeded $HOME/.nanorc"
+fi
+
 # 6. Install systemd user units.
 echo "==> Installing systemd user units to $SYSTEMD_DEST"
 mkdir -p "$SYSTEMD_DEST"

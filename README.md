@@ -71,6 +71,7 @@ There are two modes, Vibe and Matugen:
 hypr-vibe/
 ├── DESIGN.md             # Design philosophy, architectural evolution, and engineering lessons
 ├── hypr/                 # Modular Hyprland Lua config, hypridle, display/sync scripts
+├── nano/                 # GNU nano config with syntax highlighting and Kitty ANSI theme mapping
 ├── quickshell/           # Glassmorphism top/side bar, Control Panel, widgets, shaders, standalone lockscreen
 ├── pam/                  # Minimal PAM config for standalone Quickshell lockscreen
 ├── polkit/               # Optional polkit rule allowing wheel power actions under inhibitors/multi-session
@@ -204,6 +205,7 @@ systemctl --user enable --now workspace-wheel-gamepad.service
 ```
 
 - <a id="obsidian-live-theme-sync"></a>**Obsidian Live Theme Sync**: [`sync-obsidian-theme`](scripts/sync-obsidian-theme) automatically discovers vaults from `~/.config/obsidian/obsidian.json` (or `OBSIDIAN_VAULTS=/path/a:/path/b`), writes `.obsidian/snippets/hypr-vibe-live.css` (compatible with both core Obsidian tokens and AnuPpuccin `--ctp-custom-*`), and enables the snippet on every [Matugen/Vibe](DESIGN.md#dual-theming-ambient-weather--material-3-matugen-theme) palette change.
+- **GNU nano Theming**: [`nano/nanorc`](nano/nanorc) (seeded to `~/.nanorc` by [`install.sh`](install.sh) when no user nano config exists) enables bundled syntax highlighting and maps nano UI elements onto Kitty's live Vibe/Matugen ANSI slots (`color0`–`color15`).
 - <a id="polkit-power-rule"></a>**Polkit Rule for Power Actions (Optional, Recommended without a GUI Polkit Agent)**: If ran without a GUI polkit agent and want Shutdown/Reboot/Suspend/Hibernate buttons to work reliably when [inhibitors or secondary SSH sessions](DESIGN.md#lua-hyprland-and-power-resilience) are active:
   ```bash
   sudo install -m 644 polkit/05-wheel-power.rules /etc/polkit-1/rules.d/05-wheel-power.rules
