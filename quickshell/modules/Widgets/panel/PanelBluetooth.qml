@@ -16,8 +16,26 @@ Item {
     function closeAllPopups() { devListPopup.close(); }
 
     readonly property bool powered: root.bt ? root.bt.powered : false
+    readonly property string btBusyMac: root.bt ? root.bt.busyMac : ""
+    readonly property string btBusyAction: root.bt ? root.bt.busyAction : ""
+    readonly property string btStatusMsg: root.bt ? root.bt.statusMessage : ""
+    readonly property string btStatusKind: root.bt ? root.bt.statusKind : ""
     property bool scanning: false
     property int _modelRev: 0
+
+    // Maps Bluetooth status kind to its theme color token.
+    function statusColor(kind) {
+        if (kind === "success") return root.vibe ? root.vibe.success : "#a6e3a1"
+        if (kind === "error")   return root.vibe ? root.vibe.danger  : "#f38ba8"
+        return root.vibe ? root.vibe.accent : "#8EA6FF"
+    }
+
+    // Maps Bluetooth status kind to a Material Symbols icon name.
+    function statusIcon(kind) {
+        if (kind === "success") return "check_circle"
+        if (kind === "error")   return "error"
+        return "sync"
+    }
 
     ListModel { id: devicesModel }
 
@@ -44,16 +62,17 @@ Item {
     onVisibleChanged: if (!visible && scanning) stopScan()
     Component.onDestruction: if (scanning) stopScan()
 
-    // Validates a Bluetooth MAC address and launches pair/connect/disconnect.
-    function runDeviceAction(mac, doPair, doConnect) {
-        if (!/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test(mac || "")) return;
-        actionProc.running = false;
-        actionProc.command = doPair
-            ? ["bash", "-c",
-               "(printf 'agent NoInputNoOutput\\ndefault-agent\\npair %s\\ntrust %s\\nconnect %s\\n' \"$1\" \"$1\" \"$1\"; sleep 18; echo quit) | bluetoothctl",
-               "_", mac]
-            : ["bluetoothctl", doConnect ? "connect" : "disconnect", mac];
-        actionProc.running = true;
+    // Delegates pair/connect/disconnect to persistent root.bt runner.
+    function runDeviceAction(mac, name, doPair, doConnect) {
+        if (root.bt) root.bt.runDeviceAction(mac, name, doPair, doConnect)
+    }
+
+    Connections {
+        target: root.bt
+        function onActionCompleted() {
+            devPoller.running = false
+            devPoller.running = true
+        }
     }
 
     // Polls known and discovered Bluetooth devices, deduplicating by MAC/name.
@@ -92,17 +111,6 @@ Item {
         id: powerProc
         property bool turnOn: true
         command: ["bluetoothctl", "power", powerProc.turnOn ? "on" : "off"]
-        onExited: {
-            if (root.bt) root.bt.refresh();
-            devPoller.running = false;
-            devPoller.running = true;
-        }
-    }
-
-    // Runs validated pair/trust/connect or connect/disconnect commands.
-    Process {
-        id: actionProc
-        command: []
         onExited: {
             if (root.bt) root.bt.refresh();
             devPoller.running = false;
@@ -210,6 +218,26 @@ Item {
                 }
             }
 
+            // Inline connection feedback banner in the card.
+            RowLayout {
+                visible: btPanel.btStatusMsg !== ""
+                Layout.fillWidth: true
+                spacing: Math.round(5 / btPanel.screenScale)
+                Icon {
+                    icon: btPanel.statusIcon(btPanel.btStatusKind)
+                    font.pixelSize: Math.round(12 / btPanel.screenScale)
+                    color: btPanel.statusColor(btPanel.btStatusKind)
+                }
+                Text {
+                    text: btPanel.btStatusMsg
+                    font.pixelSize: Math.round(9 / btPanel.screenScale)
+                    font.family: root.vibe ? root.vibe.fontFamily : "MesloLGS Nerd Font Mono"
+                    color: btPanel.statusColor(btPanel.btStatusKind)
+                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                    wrapMode: Text.WordWrap
+                }
+            }
+
             // Collapsible Bluetooth devices dropdown and scan controls.
             Rectangle {
                 id: devListHdr
@@ -311,6 +339,7 @@ Item {
                                 required property string name
                                 required property bool connected
                                 required property bool paired
+                                readonly property bool isBusy: btPanel.btBusyMac === mac
                                 width: ListView.view ? ListView.view.width : 0; height: devListView.rowH; radius: 6
                                 property bool hov: false
                                 color: hov ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
@@ -331,26 +360,35 @@ Item {
                                         Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight
                                     }
                                     Rectangle {
-                                        Layout.preferredWidth: 64
-                                        Layout.preferredHeight: 22
+                                        Layout.preferredWidth: Math.round(74 / screenScale)
+                                        Layout.preferredHeight: Math.round(22 / screenScale)
                                         radius: 8
-                                        color: btItem.connected  ? Qt.rgba(1, 0.2, 0.2, 0.12)
+                                        opacity: btItem.isBusy ? 0.72 : 1.0
+                                        color: btItem.isBusy     ? Qt.rgba(0.4, 0.6, 1.0, 0.18)
+                                             : btItem.connected  ? Qt.rgba(1, 0.2, 0.2, 0.12)
                                              : !btItem.paired    ? Qt.rgba(0.2, 0.8, 0.4, 0.12)
                                              :                     Qt.rgba(0.4, 0.6, 1.0, 0.12)
                                         Text {
                                             anchors.centerIn: parent
-                                            text: btItem.connected ? "Disconnect" : !btItem.paired ? "Pair" : "Connect"
-                                            font.pixelSize: 9
+                                            text: btItem.isBusy
+                                                ? (btPanel.btBusyAction === "pair" ? "Pairing…"
+                                                  : btPanel.btBusyAction === "disconnect" ? "Closing…"
+                                                  : "Connecting…")
+                                                : (btItem.connected ? "Disconnect" : !btItem.paired ? "Pair" : "Connect")
+                                            font.pixelSize: Math.round(9 / screenScale)
                                             font.family: root.vibe ? root.vibe.fontFamily : "MesloLGS Nerd Font Mono"
-                                            color: btItem.connected ? (root.vibe ? root.vibe.danger : "#f38ba8")
+                                            color: btItem.isBusy    ? (root.vibe ? root.vibe.accent : "#8EA6FF")
+                                                 : btItem.connected ? (root.vibe ? root.vibe.danger : "#f38ba8")
                                                  : !btItem.paired   ? (root.vibe ? root.vibe.success : "#a6e3a1")
                                                  :                    (root.vibe ? root.vibe.accent : "#8EA6FF")
                                         }
                                         MouseArea {
-                                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                            anchors.fill: parent
+                                            enabled: !btItem.isBusy
+                                            cursorShape: btItem.isBusy ? Qt.BusyCursor : Qt.PointingHandCursor
                                             onClicked: (mouse) => {
                                                 mouse.accepted = true;
-                                                btPanel.runDeviceAction(btItem.mac, !btItem.paired, !btItem.connected);
+                                                btPanel.runDeviceAction(btItem.mac, btItem.name, !btItem.paired, !btItem.connected);
                                             }
                                         }
                                     }
@@ -360,6 +398,26 @@ Item {
                                     onEntered: btItem.hov = true
                                     onExited:  btItem.hov = false
                                 }
+                            }
+                        }
+
+                        // Inline connection feedback banner inside the popup.
+                        RowLayout {
+                            visible: btPanel.btStatusMsg !== ""
+                            Layout.fillWidth: true
+                            spacing: Math.round(5 / screenScale)
+                            Icon {
+                                icon: btPanel.statusIcon(btPanel.btStatusKind)
+                                font.pixelSize: Math.round(12 / screenScale)
+                                color: btPanel.statusColor(btPanel.btStatusKind)
+                            }
+                            Text {
+                                text: btPanel.btStatusMsg
+                                font.pixelSize: Math.round(9 / screenScale)
+                                font.family: root.vibe ? root.vibe.fontFamily : "MesloLGS Nerd Font Mono"
+                                color: btPanel.statusColor(btPanel.btStatusKind)
+                                Layout.fillWidth: true; Layout.minimumWidth: 0
+                                wrapMode: Text.WordWrap
                             }
                         }
 

@@ -28,9 +28,27 @@ ColumnLayout {
 
     // Bluetooth state
     readonly property bool btPowered: root.bt ? root.bt.powered : false
+    readonly property string btBusyMac: root.bt ? root.bt.busyMac : ""
+    readonly property string btBusyAction: root.bt ? root.bt.busyAction : ""
+    readonly property string btStatusMsg: root.bt ? root.bt.statusMessage : ""
+    readonly property string btStatusKind: root.bt ? root.bt.statusKind : ""
     property bool btScanning: false
     property int  _btRev: 0
     ListModel { id: btModel }
+
+    // Maps Bluetooth status kind to its theme color token.
+    function btStatusColor(kind) {
+        if (kind === "success") return root.vibe ? root.vibe.success : "#a6e3a1";
+        if (kind === "error")   return root.vibe ? root.vibe.danger  : "#f38ba8";
+        return root.vibe ? root.vibe.accent : "#8EA6FF";
+    }
+
+    // Maps Bluetooth status kind to a Material Symbols icon name.
+    function btStatusIcon(kind) {
+        if (kind === "success") return "check_circle";
+        if (kind === "error")   return "error";
+        return "sync";
+    }
 
     // VPN state (NetworkManager VPN / WireGuard profiles)
     property var vpnProfiles: []
@@ -66,15 +84,17 @@ ColumnLayout {
         connRoot.btScanning = false;
     }
 
-    function runBtAction(mac, doPair, doConnect) {
-        if (!/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test(mac || "")) return;
-        btActionProc.running = false;
-        btActionProc.command = doPair
-            ? ["bash", "-c",
-               "(printf 'agent NoInputNoOutput\\ndefault-agent\\npair %s\\ntrust %s\\nconnect %s\\n' \"$1\" \"$1\" \"$1\"; sleep 18; echo quit) | bluetoothctl",
-               "_", mac]
-            : ["bluetoothctl", doConnect ? "connect" : "disconnect", mac];
-        btActionProc.running = true;
+    // Delegates pair/connect/disconnect to persistent root.bt runner.
+    function runBtAction(mac, name, doPair, doConnect) {
+        if (root.bt) root.bt.runDeviceAction(mac, name, doPair, doConnect);
+    }
+
+    Connections {
+        target: root.bt
+        function onActionCompleted() {
+            btDevPoller.running = false;
+            btDevPoller.running = true;
+        }
     }
 
     onIsActiveMenuChanged: {
@@ -181,14 +201,6 @@ ColumnLayout {
         id: btPowerProc
         property bool turnOn: true
         command: ["bluetoothctl", "power", btPowerProc.turnOn ? "on" : "off"]
-        onExited: {
-            if (root.bt) root.bt.refresh();
-            btDevPoller.running = false; btDevPoller.running = true;
-        }
-    }
-    Process {
-        id: btActionProc
-        command: []
         onExited: {
             if (root.bt) root.bt.refresh();
             btDevPoller.running = false; btDevPoller.running = true;
@@ -426,6 +438,26 @@ ColumnLayout {
             }
 
             // Discovered Wi-Fi networks list
+            // Inline Bluetooth connection status banner.
+            RowLayout {
+                visible: connRoot.btStatusMsg !== ""
+                Layout.fillWidth: true
+                spacing: Math.round(6 / connRoot.screenScale)
+                Icon {
+                    icon: connRoot.btStatusIcon(connRoot.btStatusKind)
+                    font.pixelSize: Math.round(13 / connRoot.screenScale)
+                    color: connRoot.btStatusColor(connRoot.btStatusKind)
+                }
+                Text {
+                    text: connRoot.btStatusMsg
+                    font.pixelSize: Math.round(10 / connRoot.screenScale)
+                    font.family: root.vibe ? root.vibe.fontFamily : "JetBrainsMono Nerd Font Mono"
+                    color: connRoot.btStatusColor(connRoot.btStatusKind)
+                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                    wrapMode: Text.WordWrap
+                }
+            }
+
             ListView {
                 visible: connRoot.wifiEnabled && !connRoot.showPassword && wifiModel.count > 0
                 Layout.fillWidth: true
@@ -587,6 +619,26 @@ ColumnLayout {
                 color: root.vibe ? root.vibe.textMuted : "#9E9DB3"
             }
 
+            // Inline Bluetooth connection status banner.
+            RowLayout {
+                visible: connRoot.btStatusMsg !== ""
+                Layout.fillWidth: true
+                spacing: Math.round(6 / connRoot.screenScale)
+                Icon {
+                    icon: connRoot.btStatusIcon(connRoot.btStatusKind)
+                    font.pixelSize: Math.round(13 / connRoot.screenScale)
+                    color: connRoot.btStatusColor(connRoot.btStatusKind)
+                }
+                Text {
+                    text: connRoot.btStatusMsg
+                    font.pixelSize: Math.round(10 / connRoot.screenScale)
+                    font.family: root.vibe ? root.vibe.fontFamily : "JetBrainsMono Nerd Font Mono"
+                    color: connRoot.btStatusColor(connRoot.btStatusKind)
+                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                    wrapMode: Text.WordWrap
+                }
+            }
+
             ListView {
                 visible: connRoot.btPowered && btModel.count > 0
                 Layout.fillWidth: true
@@ -602,6 +654,7 @@ ColumnLayout {
                     required property string name
                     required property bool connected
                     required property bool paired
+                    readonly property bool isBusy: connRoot.btBusyMac === mac
                     width: ListView.view ? ListView.view.width : 0
                     height: Math.round(28 / connRoot.screenScale)
                     radius: root.sharpCorners ? 0 : Math.round(7 / connRoot.screenScale)
@@ -626,23 +679,33 @@ ColumnLayout {
                             color: bRow.connected ? (root.vibe ? root.vibe.text : "#F5F3F7") : (root.vibe ? root.vibe.textMuted : "#9E9DB3")
                         }
                         Rectangle {
-                            Layout.preferredWidth: Math.round(72 / connRoot.screenScale)
+                            Layout.preferredWidth: Math.round(80 / connRoot.screenScale)
                             Layout.preferredHeight: Math.round(22 / connRoot.screenScale)
                             radius: root.sharpCorners ? 0 : Math.round(6 / connRoot.screenScale)
-                            color: bRow.connected ? Qt.rgba(1, 0.25, 0.30, 0.16)
+                            opacity: bRow.isBusy ? 0.72 : 1.0
+                            color: bRow.isBusy    ? (root.vibe ? Qt.rgba(root.vibe.accent.r, root.vibe.accent.g, root.vibe.accent.b, 0.24) : Qt.rgba(0.55, 0.65, 1.0, 0.24))
+                                 : bRow.connected ? Qt.rgba(1, 0.25, 0.30, 0.16)
                                  : !bRow.paired   ? Qt.rgba(0.25, 0.82, 0.45, 0.16)
                                  :                  (root.vibe ? Qt.rgba(root.vibe.accent.r, root.vibe.accent.g, root.vibe.accent.b, 0.20) : Qt.rgba(0.55, 0.65, 1.0, 0.20))
                             Text {
                                 anchors.centerIn: parent
-                                text: bRow.connected ? "Disconnect" : (!bRow.paired ? "Pair" : "Connect")
+                                text: bRow.isBusy
+                                    ? (connRoot.btBusyAction === "pair" ? "Pairing…"
+                                      : connRoot.btBusyAction === "disconnect" ? "Closing…"
+                                      : "Connecting…")
+                                    : (bRow.connected ? "Disconnect" : (!bRow.paired ? "Pair" : "Connect"))
                                 font.pixelSize: Math.round(9 / connRoot.screenScale); font.bold: true
                                 font.family: root.vibe ? root.vibe.fontFamily : "JetBrainsMono Nerd Font Mono"
-                                color: bRow.connected ? (root.vibe ? root.vibe.danger : "#f38ba8")
+                                color: bRow.isBusy    ? (root.vibe ? root.vibe.accent : "#8EA6FF")
+                                     : bRow.connected ? (root.vibe ? root.vibe.danger : "#f38ba8")
                                      : !bRow.paired   ? (root.vibe ? root.vibe.success : "#a6e3a1")
                                      :                  (root.vibe ? root.vibe.accent : "#8EA6FF")
                             }
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: connRoot.runBtAction(bRow.mac, !bRow.paired, !bRow.connected) }
+                            HoverHandler { cursorShape: bRow.isBusy ? Qt.BusyCursor : Qt.PointingHandCursor }
+                            TapHandler {
+                                enabled: !bRow.isBusy
+                                onTapped: connRoot.runBtAction(bRow.mac, bRow.name, !bRow.paired, !bRow.connected)
+                            }
                         }
                     }
                 }
